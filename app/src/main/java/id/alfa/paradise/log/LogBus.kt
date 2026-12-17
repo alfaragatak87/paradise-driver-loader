@@ -26,6 +26,13 @@ class LogBus {
     /** Hanya [SUCCESS]/[FAILED]: dipakai notifikasi singkat (snackbar) di layar. */
     val results: SharedFlow<LogLine> = _results
 
+    private val _partial = MutableStateFlow("")
+
+    /** Teks skrip yang belum diakhiri newline (biasanya pertanyaan seperti "[y/n] "). */
+    val partial: StateFlow<String> = _partial
+
+    fun partial(text: String) { _partial.value = text }
+
     fun add(level: Level, text: String) {
         val line = LogLine(fmt.format(Date()), level, text)
         _lines.update { (it + line).takeLast(MAX_LINES) }

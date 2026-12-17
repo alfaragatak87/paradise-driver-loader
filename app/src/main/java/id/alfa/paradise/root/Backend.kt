@@ -28,6 +28,9 @@ class Backend(private val context: Context) {
         script.setReadable(true, false)
     }
 
+    /** Path pdr.sh di folder privat app (dipasang dulu bila perlu). */
+    fun scriptPath(): String { install(); return script.absolutePath }
+
     /**
      * Input: perintah pdr.sh + argumen (dikutip otomatis).
      * Output: [BackendResult]; bila su gagal/timeout, ditambahkan Rec ERR ROOT_SU / SCRIPT_EXEC.

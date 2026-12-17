@@ -22,6 +22,7 @@ import id.alfa.paradise.driver.Uploader
 import id.alfa.paradise.log.LogBus
 import id.alfa.paradise.root.Backend
 import id.alfa.paradise.root.RootDetector
+import id.alfa.paradise.root.ScriptRunner
 import id.alfa.paradise.ui.parts.DriverFilter
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -58,7 +59,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val backend = Backend(app)
     private val state = StateStore(app.filesDir)
     private val repo = DriverRepo(app, backend, state, log)
-    private val installer = Installer(backend, repo, state, log)
+    /** Skrip interaktif yang sedang jalan; UI memakai [ScriptRunner.active] untuk kolom input. */
+    val runner = ScriptRunner(backend)
+    private val installer = Installer(backend, repo, state, log, runner)
     private val uploader = Uploader(app, backend, repo, log)
     private val mutex = Mutex()
     private val prefs = app.getSharedPreferences("ui", android.content.Context.MODE_PRIVATE)
@@ -217,6 +220,24 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (old != null) installer.delete(old, _ui.value.files, _ui.value.modules)
         refresh()
         if (uploader.put(cache)) log.info("${c.newName} terpasang, belum jalan. Tekan Mulai di kartunya.")
+    }
+
+    /** Kirim jawaban ke skrip yang sedang jalan (tidak lewat antrean, karena skrip itu sendiri sedang memegang antrean). */
+    fun sendInput(text: String) = viewModelScope.launch {
+        log.cmd("> " + text.ifEmpty { "(Enter)" })
+        log.partial("")
+        if (!runner.send(text)) log.warn("skrip sudah selesai, jawaban tidak terkirim")
+    }
+
+    fun stopScript() = viewModelScope.launch {
+        log.warn("menghentikan skrip…")
+        runner.stop()
+    }
+
+    /** App benar-benar ditutup: hentikan skrip interaktif supaya tidak menggantung menunggu jawaban. */
+    override fun onCleared() {
+        if (runner.active.value != null) kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch { runner.stop() }
+        super.onCleared()
     }
 
     /** Panduan 3 langkah di Beranda: tampil sampai pengguna menutupnya sekali. */

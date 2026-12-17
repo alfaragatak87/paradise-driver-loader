@@ -12,6 +12,7 @@ WORK=${0%/*}                       # folder privat app (tempat pdr.sh berada)
 OUTF="$WORK/.pdr_out"
 KO_TIMEOUT=30
 SH_TIMEOUT=${PDR_SH_TIMEOUT:-60}
+MARK=@@PDR@@                       # awalan record kontrol pada mode exec (beda dari output skrip)
 HASH_MAX=16777216                  # berkas > 16 MB tidak di-hash pada scan "all"
 
 out() { _r=$1; shift; for c in "$@"; do _r="$_r$T$c"; done; echo "$_r"; }
@@ -192,6 +193,38 @@ cmd_run() {
   out OK "$1" "exit code 0"
 }
 
+# Mode interaktif: stdin tetap tersambung ke app (untuk jawab y/n dll), output dialirkan langsung.
+# Record kontrol diawali "@@PDR@@<TAB>" supaya tidak tercampur output skrip.
+mout() { out "$MARK" "$@"; }
+
+cmd_exec() {
+  case "$1" in ""|.|..|*/*) mout ERR FILE_IO "nama berkas tidak valid: '$1'"; exit 1 ;; esac
+  f="$DIR/$1"
+  [ -f "$f" ] || { mout ERR FILE_IO "berkas tidak ada: $f"; exit 1; }
+  cut -d' ' -f1 /proc/modules | sort > "$WORK/.pdr_before"
+  exec 3<&0                        # mksh memutus stdin job "&" kecuali lewat fd lain
+  sh "$f" <&3 2>&1 &
+  cpid=$!
+  mout PID "$cpid"
+  wait "$cpid"
+  rc=$?
+  cut -d' ' -f1 /proc/modules | sort > "$WORK/.pdr_after"
+  grep -vxFf "$WORK/.pdr_before" "$WORK/.pdr_after" | while read -r n; do mout NEWMOD "$n"; done
+  grep -vxFf "$WORK/.pdr_after" "$WORK/.pdr_before" | while read -r n; do mout GONEMOD "$n"; done
+  rm -f "$WORK/.pdr_before" "$WORK/.pdr_after"
+  mout RC "$rc"
+  if [ "$rc" = 0 ]; then mout OK "$1" "exit code 0"; else mout ERR SCRIPT_EXEC "sh $1 keluar dengan kode $rc"; fi
+}
+
+# Hentikan skrip mode exec beserta anak prosesnya.
+cmd_stop() {
+  case "$1" in ""|*[!0-9]*) die SCRIPT_EXEC "pid tidak valid: $1" ;; esac
+  pkill -TERM -P "$1" 2>/dev/null; kill -TERM "$1" 2>/dev/null
+  sleep 1
+  pkill -KILL -P "$1" 2>/dev/null; kill -KILL "$1" 2>/dev/null
+  out OK "$1" "dihentikan"
+}
+
 cmd_rm() {
   safe_name "$1"; f="$DIR/$1"
   [ -e "$f" ] || { out OK "$1" "sudah tidak ada"; exit 0; }
@@ -210,6 +243,8 @@ case "$1" in
   load) cmd_load "$2" ;;
   unload) cmd_unload "$2" ;;
   run) cmd_run "$2" ;;
+  exec) cmd_exec "$2" ;;
+  stop) cmd_stop "$2" ;;
   rm) cmd_rm "$2" ;;
   *) die ROOT_SU "perintah tidak dikenal: $1" 2 ;;
 esac

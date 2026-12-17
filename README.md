@@ -25,6 +25,7 @@ Paradise Driver Loader menggantinya dengan tombol: **Pasang → Mulai → Hentik
 - **Info driver**: ketuk kartu untuk melihat kegunaan, pembuat, dependensi, kecocokan dengan kernel, dan asal berkas.
 - **Selalu sinkron**: berkas yang ditambah, ditimpa, atau dihapus dari luar (misalnya lewat MT Manager) langsung terdeteksi lewat SHA-256.
 - **Driver yang saling bergantung**: bisa dijalankan atau dimatikan berurutan (dependency dulu).
+- **Terminal interaktif**: output skrip tampil langsung. Kalau skrip bertanya (misalnya `Lanjut? [y/n]`), jawab lewat kolom di kotak log atau tombol cepat **y / n / Enter**. Skrip yang sedang jalan bisa dihentikan dengan **■ Hentikan** di kartunya atau **Stop**.
 - **Konflik berkas**: kalau nama berkas sudah ada, kamu bisa memilih Ganti/Timpa, Hapus File Lama, atau Batal.
 - **Tab Sistem**: info root, kernel, versi Android, dan daftar modul kernel yang sedang aktif (bisa dicari).
 
@@ -59,7 +60,7 @@ Arti badge di kartu:
 | Badge | Arti |
 |---|---|
 | AKTIF | Driver sedang jalan |
-| DIJALANKAN | Skrip sudah sukses dijalankan (tombol jadi **Lagi** untuk menjalankan ulang) |
+| DIJALANKAN | Skrip sudah sukses dijalankan (tombol jadi **Lagi** untuk menjalankan ulang). Skrip yang sudah selesai tidak perlu dihentikan; tombol **Hentikan** muncul selama skrip masih jalan atau bila modul yang dimuatnya terlihat aktif. |
 | BARU | Berkas baru, belum pernah dibuka atau dijalankan |
 | DIGANTI | Isi berkas berubah sejak terakhir dicek |
 | TIDAK BERUBAH | Sama seperti terakhir dicek |

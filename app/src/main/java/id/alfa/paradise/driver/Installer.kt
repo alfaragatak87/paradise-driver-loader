@@ -4,12 +4,14 @@ package id.alfa.paradise.driver
 import id.alfa.paradise.log.LogBus
 import id.alfa.paradise.root.Backend
 import id.alfa.paradise.root.BackendResult
+import id.alfa.paradise.root.ScriptRunner
 
 class Installer(
     private val backend: Backend,
     private val repo: DriverRepo,
     private val state: StateStore,
     private val log: LogBus,
+    private val runner: ScriptRunner,
 ) {
     /** Mulai satu berkas. Output: tawaran berurutan bila butuh dependency, selain itu null. */
     suspend fun install(f: DriverFile, files: List<DriverFile>, mods: List<KMod>): ChainOffer? = when (f.type) {
@@ -60,11 +62,17 @@ class Installer(
         return null
     }
 
-    /** Jalankan skrip; sukses = exit code 0. Modul baru yang dimuat skrip dicatat untuk "Lepas". */
+    /**
+     * Jalankan skrip secara interaktif (output langsung, bisa dijawab y/n lewat kolom input); sukses = exit code 0.
+     * Modul baru yang dimuat skrip dicatat untuk tombol Hentikan.
+     */
     suspend fun runSh(f: DriverFile): Boolean {
         log.cmd("sh /data/local/tmp/${f.name}")
-        val r = backend.call("run", f.name)
-        r.all("OUT").forEach { log.info("│ ${it.col(0)}") }
+        val r = runner.run(f.name, SH_TIMEOUT_MS, onLine = { log.info("│ $it") }, onPartial = log::partial)
+        if (runner.wasStopped) {
+            log.info("■ ${f.name} dihentikan")
+            return false
+        }
         val newMods = r.all("NEWMOD").map { it.col(0) }
         newMods.forEach { log.info("modul baru aktif: $it") }
         if (r.ok) {
@@ -159,6 +167,11 @@ class Installer(
         val still = (listOfNotNull(f.info.moduleName) + f.scriptModules).any { it in live }
         if (still) log.failed(ErrStage.KERNEL_MOD, "${f.name} tidak dihapus karena modulnya masih aktif")
         return still
+    }
+
+    companion object {
+        /** Batas waktu skrip interaktif (menunggu jawaban pengguna). */
+        const val SH_TIMEOUT_MS = 10 * 60 * 1000L
     }
 
     /** Catat [FAILED] dengan lokasi error + pesan perintah/dmesg. */

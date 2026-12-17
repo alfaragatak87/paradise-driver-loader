@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -40,6 +41,7 @@ import id.alfa.paradise.ui.parts.DriverSheet
 import id.alfa.paradise.ui.parts.FilterRow
 import id.alfa.paradise.ui.parts.GuideCard
 import id.alfa.paradise.ui.parts.Header
+import id.alfa.paradise.ui.parts.LogActions
 import id.alfa.paradise.ui.parts.LogBox
 import id.alfa.paradise.ui.parts.Work
 import id.alfa.paradise.ui.theme.Muted
@@ -48,6 +50,8 @@ import id.alfa.paradise.ui.theme.Muted
 fun HomeScreen(vm: MainViewModel, contentPadding: PaddingValues) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val logs by vm.log.lines.collectAsStateWithLifecycle()
+    val partial by vm.log.partial.collectAsStateWithLifecycle()
+    val running by vm.runner.active.collectAsStateWithLifecycle()
     val ctx = LocalContext.current
     val filter = ui.filter
     val shown = ui.files.filter(filter.keep)
@@ -59,7 +63,7 @@ fun HomeScreen(vm: MainViewModel, contentPadding: PaddingValues) {
     LazyColumn(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = Modifier.padding(contentPadding),
+        modifier = Modifier.padding(contentPadding).imePadding(),
     ) {
         item { Header(ui.root, ui.sys, ui.activeDrivers, ui.busy, vm::sync) }
         item {
@@ -79,7 +83,10 @@ fun HomeScreen(vm: MainViewModel, contentPadding: PaddingValues) {
         }
         if (ui.showGuide) item { GuideCard(vm::dismissGuide) }
         ui.conflict?.let { c -> item { ConflictBanner(c, !ui.busy, vm::resolve) } }
-        item { LogBox(logs, vm.log::clear) { copy(ctx, vm.log.text()) } }
+        item {
+            val actions = LogActions(vm.log::clear, { copy(ctx, vm.log.text()) }, vm::sendInput, vm::stopScript)
+            LogBox(logs, partial, running, actions)
+        }
         item {
             Text("Driver Terpasang", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         }
@@ -88,7 +95,7 @@ fun HomeScreen(vm: MainViewModel, contentPadding: PaddingValues) {
             item { EmptyHint(filter) }
         }
         items(shown, key = { it.name + it.status }) { f ->
-            DriverCard(f, workOf(ui, f.name), onOpen = { vm.openSheet(f.name) }, onToggle = { vm.toggle(f.name) })
+            DriverCard(f, workOf(ui, f.name), onOpen = { vm.openSheet(f.name) }, onToggle = { vm.toggle(f.name) }, onStop = vm::stopScript)
         }
     }
 
@@ -99,6 +106,7 @@ fun HomeScreen(vm: MainViewModel, contentPadding: PaddingValues) {
             onToggle = { vm.toggle(f.name) },
             onDelete = { vm.delete(f.name) },
             onForget = { vm.forget(f.name) },
+            onStop = vm::stopScript,
         )
     }
     ui.chain?.let { ChainDialog(it, vm::acceptChain, vm::dismissChain) }

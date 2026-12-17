@@ -49,6 +49,7 @@ fun DriverSheet(
     onToggle: () -> Unit,
     onDelete: () -> Unit,
     onForget: () -> Unit,
+    onStop: () -> Unit,
 ) {
     var confirm by remember { mutableStateOf(false) }
     ModalBottomSheet(onDismissRequest = onDismiss) {
@@ -61,7 +62,7 @@ fun DriverSheet(
                 }
             }
             Summary(f)
-            Actions(f, work, onToggle, { confirm = true }, onForget)
+            Actions(f, work, onToggle, { confirm = true }, onForget, onStop)
             Text(toggleHint(f), style = MaterialTheme.typography.bodySmall, color = Muted, modifier = Modifier.padding(top = 8.dp))
             Text("Detail teknis", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 20.dp, bottom = 4.dp))
             SelectionContainer { Column { Details(f) } }
@@ -147,10 +148,10 @@ private fun Details(f: DriverFile) {
 }
 
 @Composable
-private fun Actions(f: DriverFile, work: Work, onToggle: () -> Unit, onDelete: () -> Unit, onForget: () -> Unit) {
+private fun Actions(f: DriverFile, work: Work, onToggle: () -> Unit, onDelete: () -> Unit, onForget: () -> Unit, onStop: () -> Unit) {
     val idle = work == Work.IDLE
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-        ActionButton(f, work, onToggle, Modifier.weight(1f))
+        ActionButton(f, work, onToggle, onStop, Modifier.weight(1f))
         if (f.status == FileStatus.DELETED) {
             OutlinedButton(onClick = onForget, enabled = idle, modifier = Modifier.weight(1f)) { Text("Lupakan") }
         } else {

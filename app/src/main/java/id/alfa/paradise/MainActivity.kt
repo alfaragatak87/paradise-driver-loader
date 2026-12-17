@@ -3,6 +3,7 @@ package id.alfa.paradise
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.addCallback
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
@@ -36,6 +37,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        // BACK = pindah ke latar belakang (bukan menutup), supaya skrip yang jalan tetap hidup dan bisa dijawab lagi.
+        onBackPressedDispatcher.addCallback(this) { moveTaskToBack(true) }
         setContent {
             ParadiseTheme {
                 var tab by rememberSaveable { mutableIntStateOf(0) }

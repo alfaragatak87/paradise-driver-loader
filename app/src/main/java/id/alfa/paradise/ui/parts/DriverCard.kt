@@ -72,7 +72,7 @@ fun typeTint(f: DriverFile): Color = when {
 }
 
 @Composable
-fun DriverCard(f: DriverFile, work: Work, onOpen: () -> Unit, onToggle: () -> Unit) {
+fun DriverCard(f: DriverFile, work: Work, onOpen: () -> Unit, onToggle: () -> Unit, onStop: () -> Unit) {
     val border = if (f.active) BorderStroke(1.dp, Ok.copy(alpha = 0.6f)) else null
     Card(
         Modifier.fillMaxWidth().clickable(onClick = onOpen),
@@ -98,7 +98,7 @@ fun DriverCard(f: DriverFile, work: Work, onOpen: () -> Unit, onToggle: () -> Un
                 }
             }
             Spacer(Modifier.width(8.dp))
-            ActionButton(f, work, onToggle)
+            ActionButton(f, work, onToggle, onStop)
         }
     }
 }
@@ -128,11 +128,16 @@ fun SmallBadge(text: String, color: Color) {
 }
 
 @Composable
-fun ActionButton(f: DriverFile, work: Work, onToggle: () -> Unit, modifier: Modifier = Modifier) {
+fun ActionButton(f: DriverFile, work: Work, onToggle: () -> Unit, onStop: () -> Unit, modifier: Modifier = Modifier) {
     if (f.type == FileType.OTHER) return
     if (f.status == FileStatus.DELETED && !f.active) return
     val pad = ButtonDefaults.ButtonWithIconContentPadding
     when {
+        // Skrip yang sedang jalan bisa langsung dihentikan dari kartunya.
+        work == Work.RUNNING && f.type == FileType.SH -> FilledTonalButton(onClick = onStop, contentPadding = pad, modifier = modifier) {
+            Icon(painterResource(R.drawable.ic_stop), contentDescription = null, modifier = Modifier.size(16.dp))
+            Text(" Hentikan")
+        }
         work == Work.RUNNING -> OutlinedButton(onClick = {}, enabled = false, contentPadding = pad, modifier = modifier) {
             CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
             Text(" Proses…")
