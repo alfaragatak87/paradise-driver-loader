@@ -65,6 +65,7 @@ fun SystemScreen(vm: Engine, contentPadding: PaddingValues) {
                 "/proc/version" to s.procVersion,
             ))
         }
+        item { AppCard(ui, vm) }
         item { ModuleCard(ui) }
         item { InfoCard("Android", R.drawable.ic_terminal, Cmd, listOf(t("Versi", "Version") to "${s.android} (SDK ${s.sdk})", t("Perangkat", "Device") to s.device, "Build" to s.rom)) }
         item {
@@ -89,6 +90,27 @@ fun SystemScreen(vm: Engine, contentPadding: PaddingValues) {
         }
         items(mods, key = { it.name }) { ModuleRow(it) }
     }
+    }
+}
+
+/** Versi app + tombol cek pembaruan dari GitHub Releases. */
+@Composable
+private fun AppCard(ui: UiState, vm: Engine) {
+    Card(Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            TypeBadge(R.drawable.ic_bolt, Ok, size = 36)
+            Column(Modifier.weight(1f).padding(start = 10.dp)) {
+                Text("Paradise Driver Loader v${ui.appVersion}", fontWeight = FontWeight.Bold)
+                Text(
+                    ui.update?.let { t("Versi baru v${it.version} tersedia", "New version v${it.version} available") }
+                        ?: t("Pembaruan dicek otomatis dari GitHub", "Updates are checked automatically from GitHub"),
+                    color = if (ui.update != null) Ok else Muted, fontSize = 12.sp,
+                )
+            }
+            androidx.compose.material3.TextButton(onClick = { if (ui.update != null) vm.installUpdate() else vm.checkUpdate(force = true) }) {
+                Text(if (ui.update != null) t("Perbarui", "Update") else t("Cek", "Check"))
+            }
+        }
     }
 }
 

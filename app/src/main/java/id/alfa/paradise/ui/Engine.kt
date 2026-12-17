@@ -7,6 +7,7 @@ import android.net.Uri
 import android.content.Context
 import android.content.Intent
 import id.alfa.paradise.ScriptService
+import id.alfa.paradise.update.Updater
 import androidx.compose.foundation.lazy.LazyListState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -24,6 +25,7 @@ import id.alfa.paradise.driver.Uploader
 import id.alfa.paradise.log.LogBus
 import id.alfa.paradise.root.Backend
 import id.alfa.paradise.root.RootDetector
+import id.alfa.paradise.root.RootShell
 import id.alfa.paradise.root.ScriptRunner
 import id.alfa.paradise.ui.parts.DriverFilter
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -65,6 +67,7 @@ class Engine(private val app: Application) {
             )
         }
         watchScripts()
+        checkUpdate()
         runCatching { state.load() }.onFailure { log.failed(ErrStage.STATE_SYNC, t("state.json rusak: ${it.message}", "state.json corrupt: ${it.message}")) }
         checkRoot()
     }
@@ -114,24 +117,73 @@ class Engine(private val app: Application) {
             _ui.update { it.copy(refreshing = true) }
             try { refresh(verbose = true) } finally { _ui.update { it.copy(refreshing = false) } }
         }
+        checkUpdate()
+    }
+
+    private var lastUpdateCheck = 0L
+
+    /** Cek rilis terbaru di GitHub (paling sering tiap [UPDATE_EVERY_MS] kecuali [force]). */
+    fun checkUpdate(force: Boolean = false) {
+        val now = System.currentTimeMillis()
+        if (!force && now - lastUpdateCheck < UPDATE_EVERY_MS) return
+        lastUpdateCheck = now
+        scope.launch {
+            val u = Updater.check(_ui.value.appVersion)
+            _ui.update { it.copy(update = u) }
+            when {
+                u != null -> log.info(t("Versi baru v${u.version} tersedia di GitHub", "New version v${u.version} is available on GitHub"))
+                force -> log.info(t("Aplikasi sudah versi terbaru (v${_ui.value.appVersion})", "App is up to date (v${_ui.value.appVersion})"))
+            }
+        }
+    }
+
+    /** Unduh APK rilis terbaru lalu pasang lewat su (app ditutup dan dibuka lagi otomatis). Tanpa root: buka di browser. */
+    fun installUpdate() {
+        val u = _ui.value.update ?: return
+        val url = u.apkUrl ?: return openUrl(u.pageUrl)
+        if (_ui.value.root != RootStatus.GRANTED) return openUrl(url)
+        if (_ui.value.updatePct != null) return
+        scope.launch {
+            val dest = File(app.cacheDir, "update.apk")
+            log.cmd(t("unduh v${u.version}", "download v${u.version}") + " ($url)")
+            _ui.update { it.copy(updatePct = 0) }
+            val ok = Updater.download(url, dest) { p -> _ui.update { it.copy(updatePct = p) } }
+            _ui.update { it.copy(updatePct = null) }
+            if (!ok) { log.failed(ErrStage.FILE_IO, t("unduhan gagal, coba lagi atau buka GitHub", "download failed, try again or open GitHub")); return@launch }
+            log.info(t("✓ terunduh, memasang v${u.version}… app akan terbuka lagi", "✓ downloaded, installing v${u.version}… the app will reopen"))
+            backend.call("apkinstall", dest.absolutePath).error?.let { log.failed(ErrStage.FILE_IO, it.col(1)) }
+        }
+    }
+
+    fun dismissReboot() = _ui.update { it.copy(confirmReboot = false) }
+
+    /** Restart HP lewat su: satu-satunya cara menghentikan driver yang tersembunyi dari /proc/modules. */
+    fun rebootPhone() {
+        _ui.update { it.copy(confirmReboot = false) }
+        log.warn(t("restart HP…", "restarting phone…"))
+        scope.launch { RootShell.run("svc power reboot || reboot", RootShell.CHECK_TIMEOUT_MS) }
+    }
+
+    fun openUrl(url: String) {
+        runCatching { app.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }
 
     fun sync() = task { if (_ui.value.root == RootStatus.GRANTED) refresh(verbose = true) }
 
     private suspend fun refresh(verbose: Boolean = false) {
         val mods = repo.modules()
-        val files = repo.scan(_ui.value.showAll, _ui.value.sys.kernel, mods)
+        val files = repo.scan(_ui.value.showAll, _ui.value.sys.kernel, mods, _ui.value.sys.bootAt)
         _ui.update { it.copy(modules = mods, files = files) }
         syncModule(files)
-        if (verbose) log.info(t("sync: ${files.size} berkas, ${files.count { it.active }} driver aktif, ${mods.size} modul kernel", "sync: ${files.size} files, ${files.count { it.active }} drivers running, ${mods.size} kernel modules"))
+        if (verbose) log.info(t("sync: ${files.size} berkas, ${files.count { it.running }} driver aktif, ${mods.size} modul kernel", "sync: ${files.size} files, ${files.count { it.running }} drivers running, ${mods.size} kernel modules"))
     }
 
     /** Tulis status ke deskripsi modul KernelSU pendamping (bila ada) dan baca versinya. */
     private suspend fun syncModule(files: List<id.alfa.paradise.driver.DriverFile>) {
         val ver = _ui.value.appVersion
         val desc = t(
-            "APK v$ver · ${files.count { it.active }} driver aktif · ${files.size} berkas · modul paradise: ${_ui.value.paradise}",
-            "APK v$ver · ${files.count { it.active }} drivers running · ${files.size} files · paradise module: ${_ui.value.paradise}",
+            "APK v$ver · ${files.count { it.running }} driver aktif · ${files.size} berkas · modul paradise: ${_ui.value.paradise}",
+            "APK v$ver · ${files.count { it.running }} drivers running · ${files.size} files · paradise module: ${_ui.value.paradise}",
         )
         val rec = backend.call("modsync", desc).first("KSUMOD") ?: return
         val installed = rec.col(0).takeIf { it.isNotBlank() && it != "none" }
@@ -154,7 +206,12 @@ class Engine(private val app: Application) {
     fun setShowAll(v: Boolean) { _ui.update { it.copy(showAll = v) }; sync() }
 
     /** Tombol utama kartu: Mulai bila belum jalan, Hentikan bila aktif. Berkas tidak pernah dihapus di sini. */
-    fun toggle(name: String) = fileTask(name) {
+    fun toggle(name: String) {
+        if (file(name)?.hidden == true) { _ui.update { it.copy(confirmReboot = true) }; return }
+        toggleTask(name)
+    }
+
+    private fun toggleTask(name: String) = fileTask(name) {
         val f = file(name) ?: return@fileTask
         val s = _ui.value
         val offer = if (f.active) installer.uninstall(f, s.files, s.modules) else installer.install(f, s.files, s.modules)
@@ -289,5 +346,6 @@ class Engine(private val app: Application) {
         private const val KEY_TAB = "tab"
         private const val KEY_FILTER = "filter"
         private const val KEY_LANG = "lang"
+        private const val UPDATE_EVERY_MS = 10 * 60 * 1000L
     }
 }

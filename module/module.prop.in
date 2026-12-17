@@ -4,4 +4,6 @@ version=v@VERSION@
 versionCode=@CODE@
 author=alfaragatak87
 banner=banner.webp
+webuiIcon=webroot/icon.webp
+updateJson=https://raw.githubusercontent.com/alfaragatak87/paradise-driver-loader/main/module/update.json
 description=Backend root + APK Paradise Driver Loader v@VERSION@. Buka app untuk Mulai/Berhenti driver.

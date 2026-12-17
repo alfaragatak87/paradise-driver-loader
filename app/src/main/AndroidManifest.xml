@@ -4,6 +4,8 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <!-- Notifikasi + foreground service: menjaga skrip yang sedang jalan tetap hidup saat app ditutup. -->
+    <!-- Internet: cek & unduh pembaruan dari GitHub Releases. -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />

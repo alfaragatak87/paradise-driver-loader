@@ -31,7 +31,7 @@ class DriverRepo(
      * Input: tampilkan semua berkas atau hanya .ko/.sh, versi kernel, modul aktif.
      * Output: daftar berkas + entri DIHAPUS (ada di state.json tapi berkasnya sudah hilang).
      */
-    suspend fun scan(showAll: Boolean, kernel: String, mods: List<KMod>): List<DriverFile> {
+    suspend fun scan(showAll: Boolean, kernel: String, mods: List<KMod>, bootAt: Long = 0): List<DriverFile> {
         writePackageList()
         val r = backend.call("scan", if (showAll) "all" else "drivers")
         r.error?.let { log.failed(ErrStage.FILE_IO, "scan: ${it.col(1)}"); return emptyList() }
@@ -57,6 +57,7 @@ class DriverRepo(
                 active = info.moduleName?.let { it in live } ?: scriptMods.any { it in live },
                 scriptModules = scriptMods,
                 lastRun = lastRunOf(entry, sha),
+                hidden = hiddenRunning(info, lastRunOf(entry, sha), bootAt, live),
             )
         }
         val names = found.map { it.name }.toSet()
@@ -108,6 +109,15 @@ class DriverRepo(
             lastRunAt = if (action == "run" && result == "SUCCESS") System.currentTimeMillis() / 1000 else old?.lastRunAt ?: 0,
         ))
         persist()
+    }
+
+    /**
+     * Skrip yang menanam modul .ko, sukses dijalankan sejak boot terakhir, tetapi modulnya tidak terlihat
+     * di /proc/modules: dianggap masih berjalan secara tersembunyi (hanya restart HP yang bisa mematikannya).
+     */
+    private fun hiddenRunning(info: DriverInfo, lastRun: Long, bootAt: Long, live: Set<String>): Boolean {
+        val mod = info.embeddedModule ?: return false
+        return bootAt > 0 && lastRun > bootAt && mod.replace('-', '_') !in live
     }
 
     /** Skrip yang terakhir sukses dijalankan untuk isi yang sama (sha256 cocok). */

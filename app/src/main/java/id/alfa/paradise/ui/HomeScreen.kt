@@ -45,9 +45,11 @@ import id.alfa.paradise.ui.parts.FilterRow
 import id.alfa.paradise.ui.parts.GuideCard
 import id.alfa.paradise.ui.parts.Header
 import id.alfa.paradise.ui.parts.LogActions
+import id.alfa.paradise.ui.parts.UpdateCard
 import id.alfa.paradise.ui.parts.LogBox
 import id.alfa.paradise.ui.parts.Work
 import id.alfa.paradise.ui.theme.Muted
+import id.alfa.paradise.ui.theme.StopRed
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -59,7 +61,7 @@ fun HomeScreen(vm: Engine, contentPadding: PaddingValues) {
     val ctx = LocalContext.current
     val filter = ui.filter
     val shown = ui.files.filter(filter.keep)
-        .sortedWith(compareByDescending<DriverFile> { it.active }.thenBy { it.status == FileStatus.DELETED })
+        .sortedWith(compareByDescending<DriverFile> { it.running }.thenBy { it.status == FileStatus.DELETED })
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let(vm::upload)
     }
@@ -87,6 +89,7 @@ fun HomeScreen(vm: Engine, contentPadding: PaddingValues) {
                 }
             }
         }
+        ui.update?.let { u -> item { UpdateCard(u, ui.appVersion, ui.updatePct, vm::installUpdate) { vm.openUrl(u.pageUrl) } } }
         if (ui.showGuide) item { GuideCard(vm::dismissGuide) }
         ui.conflict?.let { c -> item { ConflictBanner(c, !ui.busy, vm::resolve) } }
         item {
@@ -116,6 +119,28 @@ fun HomeScreen(vm: Engine, contentPadding: PaddingValues) {
         )
     }
     ui.chain?.let { ChainDialog(it, vm::acceptChain, vm::dismissChain) }
+    if (ui.confirmReboot) RebootDialog(vm::rebootPhone, vm::dismissReboot)
+}
+
+/** Konfirmasi restart HP untuk menghentikan driver yang tersembunyi dari /proc/modules. */
+@Composable
+private fun RebootDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(t("Restart HP untuk menghentikan?", "Restart phone to stop it?")) },
+        text = {
+            Text(
+                t(
+                    "Driver ini menyembunyikan diri dari /proc/modules sehingga tidak bisa dihentikan dengan rmmod. " +
+                        "Satu-satunya cara menghentikannya adalah restart HP. Simpan pekerjaanmu dulu.",
+                    "This driver hides itself from /proc/modules, so it cannot be stopped with rmmod. " +
+                        "The only way to stop it is to restart the phone. Save your work first.",
+                ),
+            )
+        },
+        confirmButton = { TextButton(onClick = onConfirm) { Text(t("Restart sekarang", "Restart now"), color = StopRed) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(t("Batal", "Cancel")) } },
+    )
 }
 
 @Composable

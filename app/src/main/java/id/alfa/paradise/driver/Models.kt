@@ -128,7 +128,12 @@ data class DriverFile(
     val scriptModules: List<String> = emptyList(),
     /** Skrip sudah sukses dijalankan untuk isi berkas ini (detik epoch, -1 = sukses tapi jam tidak tercatat, 0 = belum). */
     val lastRun: Long = 0,
+    /** Modul tertanam skrip ini berjalan tapi tersembunyi dari /proc/modules (tidak bisa dihentikan, hanya restart HP). */
+    val hidden: Boolean = false,
 ) {
+    /** Dihitung sebagai driver yang berjalan (terlihat atau tersembunyi). */
+    val running: Boolean get() = active || hidden
+
     val summary: String
         get() = listOf(info.purpose, info.description.ifBlank { null }, origin)
             .filterNotNull().filter { it.isNotBlank() }.joinToString(" · ")

@@ -1,0 +1,83 @@
+/* style.css: tampilan WebUI modul, disamakan dengan app Paradise Driver Loader (gelap, kartu ungu, tombol hijau/merah). */
+:root {
+  --bg: #12140e; --card: #1d2018; --card2: #262a20; --line: #2f3428; --text: #e6e7dc; --muted: #9ca3af;
+  --primary: #c5d58f; --on-primary: #1c2207; --violet: #3a2580; --deep: #15102e;
+  --ok: #4ade80; --bad: #f87171; --warn: #fbbf24; --cmd: #60a5fa; --bolt: #facc15;
+  --run: #22c55e; --stop: #ef4444; --term: #0b0f0c;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.45 system-ui, "Segoe UI", sans-serif; }
+main { padding: calc(env(safe-area-inset-top) + 14px) 16px 96px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+html, body { overflow-x: hidden; max-width: 100%; }
+svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+/* header */
+.top { display: flex; align-items: center; gap: 8px; }
+.top h1 { flex: 1; min-width: 0; margin: 0; font-size: 21px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.icon-btn { background: none; border: 0; color: var(--text); padding: 6px; }
+.spin svg { animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.lang { flex: none; position: relative; width: 68px; height: 34px; border-radius: 99px; background: var(--card2); display: flex;
+        justify-content: space-around; align-items: center; font-size: 16px; user-select: none; }
+.lang .thumb { position: absolute; top: 2px; left: 2px; width: 32px; height: 30px; border-radius: 99px;
+               background: var(--primary); transition: left .2s; }
+.lang.en .thumb { left: 34px; }
+.lang span { position: relative; }
+
+/* kartu status (hero) */
+.hero { border-radius: 24px; padding: 18px; background: linear-gradient(135deg, var(--violet), var(--deep)); color: #fff; }
+.hero .head { display: flex; align-items: center; gap: 14px; }
+.badge { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; }
+.hero h2 { margin: 0; font-size: 21px; }
+.hero p { margin: 0; font-size: 12.5px; opacity: .75; }
+.pills { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; margin: 14px 0 10px; }
+.pill { border-radius: 99px; padding: 5px 12px; font-size: 13.5px; font-weight: 600; }
+.hero .dev { font-size: 14px; } .hero .sub { font-size: 12.5px; opacity: .7; }
+
+/* tombol */
+.primary { width: 100%; height: 52px; border: 0; border-radius: 99px; background: var(--primary); color: var(--on-primary);
+           font: 600 15px system-ui; display: flex; gap: 8px; align-items: center; justify-content: center; }
+.act { border: 0; border-radius: 99px; padding: 10px 16px; font: 600 14px system-ui; display: inline-flex; gap: 6px; align-items: center; white-space: nowrap; }
+.act svg { width: 16px; height: 16px; }
+.act.run { background: var(--run); color: #000; } .act.run svg { fill: #000; stroke: none; }
+.act.stop { background: var(--stop); color: #fff; } .act.stop svg { fill: #fff; stroke: none; }
+.act.wait { background: none; border: 1px solid var(--line); color: var(--muted); }
+button:active { transform: scale(.97); }
+
+/* log terminal */
+.log { background: var(--term); border-radius: 14px; overflow: hidden; }
+.log pre { margin: 0; height: 190px; overflow: auto; padding: 8px 10px; font: 12px/16px ui-monospace, monospace; white-space: pre-wrap; }
+.log pre.big { height: 420px; }
+.log .bar { display: flex; align-items: center; padding: 0 6px 0 12px; }
+.log .bar span { flex: 1; color: var(--muted); font: 11px ui-monospace, monospace; }
+.log .bar button { background: none; border: 0; color: var(--primary); padding: 10px 8px; font: 500 14px system-ui; }
+.l-SUCCESS { color: var(--ok); } .l-FAILED { color: var(--bad); } .l-WARN { color: var(--warn); } .l-CMD { color: var(--cmd); } .l-INFO { color: #d1d5db; }
+
+/* daftar driver */
+h3 { margin: 4px 0 0; font-size: 16px; }
+.chips { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; }
+.chip { flex: none; border: 1px solid var(--line); background: none; color: var(--text); border-radius: 8px; padding: 6px 12px; font: 500 13.5px system-ui; }
+.chip.on { background: #3d4430; border-color: #3d4430; }
+.drv { background: var(--card); border-radius: 14px; padding: 14px; display: flex; align-items: center; gap: 12px; }
+.drv.active { outline: 1px solid rgba(74, 222, 128, .6); }
+.tbadge { flex: none; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; }
+.drv .mid { flex: 1; min-width: 0; }
+.drv .name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.drv .sum { font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.drv .sum b { font-size: 11px; margin-right: 6px; }
+.empty { color: var(--muted); }
+
+/* tab Sistem */
+.info { background: var(--card); border-radius: 16px; padding: 16px; }
+.info .ttl { display: flex; align-items: center; gap: 10px; font-weight: 700; margin-bottom: 8px; }
+.info .k { color: var(--muted); font-size: 12px; } .info .v { font-size: 14px; margin-bottom: 6px; word-break: break-word; }
+input.search { width: 100%; background: none; border: 1px solid var(--line); border-radius: 6px; color: var(--text); padding: 14px; font: 15px system-ui; }
+.mod .n { font: 600 13px ui-monospace, monospace; } .mod .d { font: 11px ui-monospace, monospace; color: var(--muted); }
+
+/* navigasi bawah */
+nav { position: fixed; left: 0; right: 0; bottom: 0; display: flex; background: #1a1c16; padding: 10px 0 calc(env(safe-area-inset-bottom) + 12px); }
+nav button { flex: 1; background: none; border: 0; color: var(--text); font: 500 13px system-ui; display: grid; justify-items: center; gap: 4px; }
+nav button i { display: grid; place-items: center; width: 64px; height: 32px; border-radius: 99px; }
+nav button.on i { background: #3d4430; }
+#toast { position: fixed; left: 16px; right: 16px; bottom: 96px; background: #f5f5ef; color: #111; border-radius: 6px;
+         padding: 12px 14px; font-size: 14px; display: none; }

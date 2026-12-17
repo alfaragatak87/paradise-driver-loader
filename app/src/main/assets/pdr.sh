@@ -264,6 +264,18 @@ cmd_modsync() {
   cmd_ksumod
 }
 
+# Pasang APK pembaruan app (dari cache app) lewat pm, lalu buka app lagi. Jalan di latar belakang
+# karena proses app ikut ditutup saat dirinya sendiri diperbarui. $1 = path APK.
+cmd_apkinstall() {
+  [ -f "$1" ] || die FILE_IO "apk tidak ada: $1"
+  out OK "$1" "memasang"
+  (
+    pm install -r -S "$(stat -c %s "$1")" < "$1" > "$WORK/.pdr_install.log" 2>&1
+    rm -f "$1"
+    am start -n id.alfa.paradise/.MainActivity >/dev/null 2>&1
+  ) </dev/null >/dev/null 2>&1 &
+}
+
 cmd_rm() {
   safe_name "$1"; f="$DIR/$1"
   [ -e "$f" ] || { out OK "$1" "sudah tidak ada"; exit 0; }
@@ -285,6 +297,7 @@ case "$1" in
   exec) cmd_exec "$2" ;;
   stop) cmd_stop "$2" ;;
   ksumod) cmd_ksumod ;;
+  apkinstall) cmd_apkinstall "$2" ;;
   modsync) cmd_modsync "$2" ;;
   rm) cmd_rm "$2" ;;
   *) die ROOT_SU "perintah tidak dikenal: $1" 2 ;;

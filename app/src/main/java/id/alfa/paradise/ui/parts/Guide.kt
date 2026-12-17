@@ -61,7 +61,7 @@ fun GuideCard(onDismiss: () -> Unit) {
 
 enum class DriverFilter(private val id: String, private val en: String, val keep: (DriverFile) -> Boolean) {
     ALL("Semua", "All", { true }),
-    ACTIVE("Berjalan", "Running", { it.active }),
+    ACTIVE("Berjalan", "Running", { it.running }),
     KO("Driver .ko", ".ko drivers", { it.type == FileType.KO }),
     SH("Skrip .sh", ".sh scripts", { it.type == FileType.SH }),
     ;

@@ -2,8 +2,9 @@
 
 Sumber tunggal: versi dari app/build.gradle.kts, pdr.sh dari app/src/main/assets, APK dari hasil assembleDebug.
 Jalankan dari root proyek setelah `./gradlew assembleDebug`:  python module/build.py
-Hasil: releases/ksu/paradise-driver-root-v<versi>.zip
+Hasil: releases/ksu/paradise-driver-root-v<versi>.zip dan module/update.json (untuk notifikasi pembaruan di manager).
 """
+import json
 import re
 import sys
 import zipfile
@@ -13,7 +14,8 @@ ROOT = Path(__file__).resolve().parent.parent
 MOD = ROOT / "module"
 APK = ROOT / "app/build/outputs/apk/debug/app-debug.apk"
 PDR = ROOT / "app/src/main/assets/pdr.sh"
-FILES = ["customize.sh", "service.sh", "action.sh", "common.sh", "skip_mount", "banner.webp",
+REPO = "alfaragatak87/paradise-driver-loader"
+FILES = ["customize.sh", "service.sh", "action.sh", "common.sh", "skip_mount", "banner.webp", "webroot/index.html", "webroot/style.css", "webroot/core.js", "webroot/app.js", "webroot/icon.webp",
          "META-INF/com/google/android/update-binary", "META-INF/com/google/android/updater-script"]
 
 
@@ -44,7 +46,19 @@ def main() -> None:
         z.writestr("pdr.sh", lf(PDR))
         z.writestr("apk.code", code + "\n")
         z.write(APK, "paradise.apk")
+    write_update_json(name, code)
     print(f"{out.relative_to(ROOT)}  (v{name}, versionCode {code}, {out.stat().st_size // 1024} KB)")
+
+
+def write_update_json(name: str, code: str) -> None:
+    """module/update.json: dibaca manager KernelSU/Magisk (updateJson) untuk memberi tahu & memasang versi baru."""
+    data = {
+        "version": f"v{name}",
+        "versionCode": int(code),
+        "zipUrl": f"https://github.com/{REPO}/releases/download/v{name}/paradise-driver-root-v{name}.zip",
+        "changelog": f"https://raw.githubusercontent.com/{REPO}/main/CHANGELOG.md",
+    }
+    (MOD / "update.json").write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":

@@ -75,7 +75,7 @@ fun typeTint(f: DriverFile): Color = when {
 
 @Composable
 fun DriverCard(f: DriverFile, work: Work, onOpen: () -> Unit, onToggle: () -> Unit, onStop: () -> Unit) {
-    val border = if (f.active) BorderStroke(1.dp, Ok.copy(alpha = 0.6f)) else null
+    val border = if (f.running) BorderStroke(1.dp, Ok.copy(alpha = 0.6f)) else null
     Card(
         Modifier.fillMaxWidth().clickable(onClick = onOpen),
         border = border,
@@ -88,6 +88,7 @@ fun DriverCard(f: DriverFile, work: Work, onOpen: () -> Unit, onToggle: () -> Un
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 3.dp)) {
                     val (badge, color) = when {
                         f.active -> t("BERJALAN", "RUNNING") to Ok
+                        f.hidden -> t("BERJALAN", "RUNNING") to Ok
                         f.lastRun != 0L -> t("DIJALANKAN", "RAN") to Ok
                         else -> f.status.label to statusColor(f.status)
                     }
@@ -108,6 +109,7 @@ fun DriverCard(f: DriverFile, work: Work, onOpen: () -> Unit, onToggle: () -> Un
 private fun summaryLine(f: DriverFile): String {
     val warn = if (f.info.vermagicMatch == VermagicMatch.MISMATCH) t("⚠ kernel beda · ", "⚠ different kernel · ") else ""
     val ready = when {
+        f.hidden -> t("tersembunyi · berhenti = restart HP · ", "hidden · stop = restart phone · ")
         f.active || f.status == FileStatus.DELETED || f.type == FileType.OTHER -> ""
         f.lastRun > 0 -> t("jalan ${HOUR.format(java.util.Date(f.lastRun * 1000))} · ", "ran ${HOUR.format(java.util.Date(f.lastRun * 1000))} · ")
         f.lastRun == -1L -> t("sudah dijalankan · ", "already run · ")
@@ -143,6 +145,11 @@ fun ActionButton(f: DriverFile, work: Work, onToggle: () -> Unit, onStop: () -> 
         work == Work.RUNNING -> OutlinedButton(onClick = {}, enabled = false, contentPadding = pad, modifier = modifier) {
             CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
             Text(t(" Proses…", " Working…"))
+        }
+        // Driver tersembunyi tidak bisa di-rmmod: hentikan dengan restart HP (ada konfirmasi).
+        f.hidden -> Button(onClick = onToggle, colors = STOP_COLORS(), contentPadding = pad, modifier = modifier) {
+            Icon(painterResource(R.drawable.ic_stop), contentDescription = null, modifier = Modifier.size(16.dp))
+            Text(t(" Restart", " Restart"))
         }
         work == Work.QUEUED -> OutlinedButton(onClick = {}, enabled = false, contentPadding = pad, modifier = modifier) {
             Text(t("Antre…", "Queued…"))
