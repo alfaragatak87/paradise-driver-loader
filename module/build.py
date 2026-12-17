@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parent.parent
 MOD = ROOT / "module"
 APK = ROOT / "app/build/outputs/apk/debug/app-debug.apk"
 PDR = ROOT / "app/src/main/assets/pdr.sh"
-FILES = ["customize.sh", "service.sh", "action.sh", "common.sh", "skip_mount",
+FILES = ["customize.sh", "service.sh", "action.sh", "common.sh", "skip_mount", "banner.webp",
          "META-INF/com/google/android/update-binary", "META-INF/com/google/android/updater-script"]
 
 
