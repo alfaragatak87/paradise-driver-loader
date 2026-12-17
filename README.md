@@ -17,8 +17,9 @@ Backend root: **Paradise Driver Root** (`pdr.sh`).
 - Ikon app: chip putih + petir kuning di latar ungu (adaptive + ikon bertema Android 13+).
 
 ## Menjalankan
-1. Build: lihat `AGENTS.md` bagian Perintah. APK: `app/build/outputs/apk/debug/app-debug.apk` (salinan di `releases/android/`).
-2. Pasang ke HP, buka manager KernelSU Next → Superuser → izinkan **Paradise Driver Loader**.
+1. Build (JDK 17+, Android SDK 36): `./gradlew assembleDebug`. APK: `app/build/outputs/apk/debug/app-debug.apk`.
+   Atau unduh APK jadi di halaman [Releases](https://github.com/alfaragatak87/paradise-driver-loader/releases).
+2. Pasang ke HP (`adb install -r app-debug.apk`), buka manager KernelSU Next → Superuser → izinkan **Paradise Driver Loader**.
 3. Buka app → tekan "Cek Ulang / Minta Izin Root" bila status belum hijau.
 
 Panduan uji: `uji/cara-uji.md`. Arsitektur: `docs/arsitektur.md`.

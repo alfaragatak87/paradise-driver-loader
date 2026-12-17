@@ -6,3 +6,7 @@ local.properties
 *.iml
 .kotlin/
 releases/android/*.apk
+
+# Catatan kerja AI lokal (tidak diunggah)
+AGENTS.md
+CLAUDE.md
