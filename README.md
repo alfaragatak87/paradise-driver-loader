@@ -1,25 +1,78 @@
 # Paradise Driver Loader
 
-Pemuat driver kernel (`.ko`) dan skrip (`.sh`) dari `/data/local/tmp` untuk HP root.
-Backend root: **Paradise Driver Root** (`pdr.sh`).
+**Aplikasi Android untuk memasang, menjalankan, dan mematikan driver kernel (`.ko`) dan skrip (`.sh`) di HP yang sudah di-root, tanpa perlu mengetik perintah di terminal.**
+
+Biasanya untuk memuat driver kernel kamu harus membuka Termux/adb lalu mengetik `su`, `insmod`, `rmmod`, dan membaca `dmesg` sendiri.
+Paradise Driver Loader menggantinya dengan tombol: **Pasang → Mulai → Hentikan**. App juga memeriksa apakah driver benar-benar aktif, lalu menjelaskan kalau gagal dan di tahap mana gagalnya.
+
+<p align="center">
+  <img src="docs/img/beranda.jpg" width="250" alt="Beranda">
+  <img src="docs/img/detail.jpg" width="250" alt="Detail driver">
+  <img src="docs/img/aktif.jpg" width="250" alt="Driver aktif">
+</p>
+
+> ⚠️ **Hanya untuk HP yang sudah di-root** (KernelSU, KernelSU Next, Magisk, atau APatch).
+> Memuat driver kernel yang salah bisa membuat HP restart sendiri. Pakai hanya driver yang kamu percaya dan memang dibuat untuk kernel HP-mu. Risiko ditanggung sendiri.
+
+---
 
 ## Fitur
-- Cek izin `su` dengan timeout + tombol "Cek Ulang / Minta Izin Root"; deteksi KernelSU / KernelSU Next / Magisk / APatch / generik.
-- Scan dinamis `/data/local/tmp` (otomatis saat app dibuka kembali, atau ikon Sync) dengan status BARU / DIGANTI / TIDAK BERUBAH / DIHAPUS dari `state.json` (SHA-256).
-- Auto-inspector: modinfo `.ko` (description, author, depends, vermagic, ekspor simbol), header & path target `.sh`, asal berkas (UID → paket), jejak nama paket.
-- Alur 3 kata: **Pasang** = simpan berkas ke HP (belum jalan), **Mulai** = jalankan (insmod / skrip), **Hentikan** = matikan (rmmod), berkas tetap ada.
-- Mulai/Hentikan terverifikasi, Mulai/Hentikan Berurutan (depends, Unknown symbol, Used by), banner konflik saat upload.
-- Saat satu driver diproses, hanya kartunya yang menampilkan "Proses…"; tombol lain yang ditekan masuk "Antre…".
-- Kotak log terminal dengan Perbesar, Clear & Copy; notifikasi singkat ✓/✗ untuk tiap hasil Mulai/Hentikan.
-- Membuang berkas hanya lewat Hapus di detail (dengan konfirmasi). Ketuk kartu untuk info lengkap.
-- Tampilan: kartu status besar, panduan 3 langkah (bisa ditutup), filter Semua/Aktif/.ko/.sh, ikon jenis berkas, penjelasan status dalam bahasa sehari-hari.
-- Tab Sistem: info root, kernel, Android, dan `/proc/modules` yang bisa dicari.
-- Ikon app: chip putih + petir kuning di latar ungu (adaptive + ikon bertema Android 13+).
 
-## Menjalankan
-1. Build (JDK 17+, Android SDK 36): `./gradlew assembleDebug`. APK: `app/build/outputs/apk/debug/app-debug.apk`.
-   Atau unduh APK jadi di halaman [Releases](https://github.com/alfaragatak87/paradise-driver-loader/releases).
-2. Pasang ke HP (`adb install -r app-debug.apk`), buka manager KernelSU Next → Superuser → izinkan **Paradise Driver Loader**.
-3. Buka app → tekan "Cek Ulang / Minta Izin Root" bila status belum hijau.
+- **Cek root otomatis**: tahu apakah izin `su` diberikan, ditolak, atau HP tidak di-root, dan mengenali jenis root-nya.
+- **Pasang**: simpan driver `.ko` / skrip `.sh` ke HP lewat tombol Upload. Driver belum jalan.
+- **Mulai / Hentikan**: jalankan atau matikan driver kapan saja. Berkasnya tetap tersimpan.
+- **Hasil yang jujur**: `[SUCCESS]` hijau hanya muncul kalau driver benar-benar terlihat aktif di `/proc/modules` (untuk `.ko`) atau skrip selesai dengan exit code 0. Kalau gagal, muncul `[FAILED]` merah beserta lokasi errornya, misalnya `KERNEL_COMPAT` untuk driver yang tidak cocok dengan kernel.
+- **Info driver**: ketuk kartu untuk melihat kegunaan, pembuat, dependensi, kecocokan dengan kernel, dan asal berkas.
+- **Selalu sinkron**: berkas yang ditambah, ditimpa, atau dihapus dari luar (misalnya lewat MT Manager) langsung terdeteksi lewat SHA-256.
+- **Driver yang saling bergantung**: bisa dijalankan atau dimatikan berurutan (dependency dulu).
+- **Konflik berkas**: kalau nama berkas sudah ada, kamu bisa memilih Ganti/Timpa, Hapus File Lama, atau Batal.
+- **Tab Sistem**: info root, kernel, versi Android, dan daftar modul kernel yang sedang aktif (bisa dicari).
 
-Panduan uji: `uji/cara-uji.md`. Arsitektur: `docs/arsitektur.md`.
+## Syarat
+
+| | |
+|---|---|
+| Android | 12 atau lebih baru (minSdk 31) |
+| Root | KernelSU / KernelSU Next / Magisk / APatch |
+| Driver | `.ko` yang dibuat untuk kernel HP-mu, atau skrip `.sh` |
+
+## Cara install
+
+1. Buka halaman **[Releases](https://github.com/alfaragatak87/paradise-driver-loader/releases/latest)** lalu unduh `paradise-driver-loader-debug.apk`.
+2. Buka berkas APK di HP. Kalau diminta, izinkan *Instal aplikasi tidak dikenal* untuk browser atau file manager-mu.
+3. Beri izin root:
+   - **KernelSU / KernelSU Next**: buka manager → tab **Superuser** → aktifkan **Paradise Driver Loader**.
+   - **Magisk / APatch**: buka app, lalu tekan **Izinkan** saat muncul permintaan root.
+4. Buka app. Kalau kartu status sudah hijau bertuliskan **Siap dipakai**, app siap dipakai. Kalau belum, tekan **Cek Ulang / Minta Izin Root**.
+
+Lewat komputer (adb): `adb install -r paradise-driver-loader-debug.apk`
+
+## Cara pakai
+
+1. **Pasang**: tekan **Upload & Pasang Driver** dan pilih berkas `.ko` / `.sh`. Bisa juga menaruh berkasnya langsung di `/data/local/tmp`.
+2. **Mulai**: tekan **▶ Mulai** di kartu driver. Tunggu sampai log hijau `[SUCCESS]` muncul.
+3. **Hentikan**: tekan **■ Hentikan** untuk mematikan driver. Berkasnya tetap ada dan bisa dimulai lagi.
+4. **Hapus**: ketuk kartu → **Hapus**. Ini membuang berkas dari HP dan meminta konfirmasi dulu.
+
+Arti badge di kartu:
+
+| Badge | Arti |
+|---|---|
+| AKTIF | Driver sedang jalan |
+| BARU | Berkas baru, belum pernah dibuka atau dijalankan |
+| DIGANTI | Isi berkas berubah sejak terakhir dicek |
+| TIDAK BERUBAH | Sama seperti terakhir dicek |
+| DIHAPUS | Berkas sudah tidak ada di HP (tekan Lupakan untuk membersihkan) |
+
+## Untuk developer
+
+Kotlin + Jetpack Compose (Material You gelap). Semua perintah root dijalankan oleh satu skrip backend, **Paradise Driver Root** (`app/src/main/assets/pdr.sh`), lewat `su -c`.
+
+```
+./gradlew assembleDebug        # butuh JDK 17+ dan Android SDK 36
+```
+
+- Arsitektur & keputusan: [`docs/arsitektur.md`](docs/arsitektur.md)
+- Protokol backend `pdr.sh`: [`docs/backend.md`](docs/backend.md)
+- Format `state.json`: [`docs/state-json.md`](docs/state-json.md)
+- Cara uji di HP: [`uji/cara-uji.md`](uji/cara-uji.md)
