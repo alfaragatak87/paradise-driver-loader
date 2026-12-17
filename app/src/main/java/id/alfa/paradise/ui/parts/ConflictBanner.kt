@@ -49,7 +49,7 @@ fun ConflictBanner(c: Conflict, enabled: Boolean, onAction: (ConflictAction) -> 
             }
             Text(detail, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = 6.dp))
             Text(
-                "Ganti/Timpa: lepas yang lama lalu pasang yang baru. Hapus File Lama: hapus yang lama, simpan yang baru tanpa dipasang.",
+                "Ganti/Timpa: hentikan yang lama, timpa dengan yang baru (jalan lagi bila tadinya aktif). Hapus File Lama: hapus yang lama, simpan yang baru tanpa dijalankan.",
                 style = MaterialTheme.typography.bodySmall,
             )
             FlowRow(
@@ -61,7 +61,9 @@ fun ConflictBanner(c: Conflict, enabled: Boolean, onAction: (ConflictAction) -> 
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
                 ) { Text("Ganti / Timpa") }
                 OutlinedButton(onClick = { onAction(ConflictAction.DELETE_OLD) }, enabled = enabled) { Text("Hapus File Lama") }
-                TextButton(onClick = { onAction(ConflictAction.CANCEL) }, enabled = enabled) { Text("Batal Pasang") }
+                TextButton(onClick = { onAction(ConflictAction.CANCEL) }, enabled = enabled) {
+                    Text("Batal Pasang", color = MaterialTheme.colorScheme.onErrorContainer)
+                }
             }
         }
     }

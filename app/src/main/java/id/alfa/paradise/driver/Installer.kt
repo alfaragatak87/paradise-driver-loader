@@ -1,4 +1,4 @@
-// Aksi driver: Pasang (insmod/jalankan skrip), Lepas, Hapus, dan versi berurutan. Semua lewat pdr.sh + verifikasi.
+// Aksi driver: Mulai (insmod/jalankan skrip), Hentikan (rmmod), Hapus, dan versi berurutan. Semua lewat pdr.sh + verifikasi.
 package id.alfa.paradise.driver
 
 import id.alfa.paradise.log.LogBus
@@ -11,11 +11,11 @@ class Installer(
     private val state: StateStore,
     private val log: LogBus,
 ) {
-    /** Pasang satu berkas. Output: tawaran berurutan bila butuh dependency, selain itu null. */
+    /** Mulai satu berkas. Output: tawaran berurutan bila butuh dependency, selain itu null. */
     suspend fun install(f: DriverFile, files: List<DriverFile>, mods: List<KMod>): ChainOffer? = when (f.type) {
         FileType.KO -> loadKo(f, files, mods)
         FileType.SH -> { runSh(f); null }
-        FileType.OTHER -> { log.warn("${f.name} bukan .ko/.sh, tidak bisa dipasang"); null }
+        FileType.OTHER -> { log.warn("${f.name} bukan .ko/.sh, tidak bisa dijalankan"); null }
     }
 
     private suspend fun loadKo(f: DriverFile, files: List<DriverFile>, mods: List<KMod>): ChainOffer? {
@@ -24,7 +24,7 @@ class Installer(
         if (missing.isNotEmpty()) {
             val order = Deps.loadOrder(f, files, live)
             if (order != null) {
-                return ChainOffer("Butuh dependency", "${f.name} butuh modul: ${missing.joinToString()}. Pasang berurutan?",
+                return ChainOffer("Butuh dependency", "${f.name} butuh modul: ${missing.joinToString()}. Mulai berurutan?",
                     order.map { it.name }, unload = false)
             }
             log.warn("${f.name} butuh ${missing.joinToString()} yang belum aktif dan tidak ada di /data/local/tmp")
@@ -38,7 +38,7 @@ class Installer(
         if (syms.isEmpty()) return null
         val providers = files.filter { p -> p.type == FileType.KO && p.name != f.name && p.info.exports.any { it in syms } }
         if (providers.isEmpty()) return null
-        return ChainOffer("Unknown symbol", "Simbol ${syms.joinToString()} disediakan oleh ${providers.joinToString { it.name }}. Pasang berurutan?",
+        return ChainOffer("Unknown symbol", "Simbol ${syms.joinToString()} disediakan oleh ${providers.joinToString { it.name }}. Mulai berurutan?",
             providers.map { it.name } + f.name, unload = false)
     }
 
@@ -77,12 +77,12 @@ class Installer(
         return false
     }
 
-    /** Lepas. Output: tawaran "Lepas Berurutan" bila modul masih dipakai modul lain. */
+    /** Hentikan. Output: tawaran "Hentikan Berurutan" bila modul masih dipakai modul lain. */
     suspend fun uninstall(f: DriverFile, files: List<DriverFile>, mods: List<KMod>): ChainOffer? {
         val targets = if (f.type == FileType.KO) listOfNotNull(f.info.moduleName) else f.scriptModules.reversed()
         val liveTargets = targets.filter { t -> mods.any { it.name == t } }
         if (liveTargets.isEmpty()) {
-            log.info("${f.name}: tidak ada modul aktif untuk dilepas")
+            log.info("${f.name}: tidak ada modul aktif untuk dihentikan")
             return null
         }
         for (m in liveTargets) {
@@ -99,11 +99,11 @@ class Installer(
         val own = files.flatMap { listOfNotNull(it.info.moduleName) + it.scriptModules }.toSet()
         val foreign = order.filter { it != m && it !in own }
         if (foreign.isNotEmpty()) {
-            log.failed(ErrStage.KERNEL_MOD, "$m masih dipakai modul sistem/vendor: ${foreign.joinToString()}. Tidak dilepas otomatis.")
+            log.failed(ErrStage.KERNEL_MOD, "$m masih dipakai modul sistem/vendor: ${foreign.joinToString()}. Tidak dihentikan otomatis.")
             return null
         }
         log.warn("$m masih dipakai oleh: ${mods.first { it.name == m }.usedBy.joinToString()}")
-        return ChainOffer("Modul masih dipakai", "$m dipakai modul lain. Lepas berurutan: ${order.joinToString(" → ")}?",
+        return ChainOffer("Modul masih dipakai", "$m dipakai modul lain. Hentikan berurutan: ${order.joinToString(" → ")}?",
             order, unload = true)
     }
 
@@ -112,7 +112,7 @@ class Installer(
         log.cmd("rmmod $m")
         val r = backend.call("unload", m)
         if (r.ok) {
-            log.info("✓ $m dilepas (${r.first("OK")!!.col(1)})")
+            log.info("✓ $m dihentikan (${r.first("OK")!!.col(1)})")
             return true
         }
         fail(r, "rmmod $m")
@@ -121,7 +121,7 @@ class Installer(
 
     /** Jalankan langkah berurutan; berhenti di langkah pertama yang gagal. */
     suspend fun runChain(offer: ChainOffer, files: List<DriverFile>) {
-        log.info("${if (offer.unload) "Lepas" else "Pasang"} Berurutan: ${offer.steps.joinToString(" → ")}")
+        log.info("${if (offer.unload) "Hentikan" else "Mulai"} Berurutan: ${offer.steps.joinToString(" → ")}")
         offer.steps.forEachIndexed { i, step ->
             log.info("langkah ${i + 1}/${offer.steps.size}: $step")
             val ok = if (offer.unload) unloadOne(step) else installStep(step, files)
@@ -141,7 +141,7 @@ class Installer(
         return if (f.type == FileType.SH) runSh(f) else loadOne(f) != null
     }
 
-    /** Hapus berkas dari /data/local/tmp; lepas dulu bila modulnya aktif. */
+    /** Hapus berkas dari /data/local/tmp; hentikan dulu bila modulnya aktif. */
     suspend fun delete(f: DriverFile, files: List<DriverFile>, mods: List<KMod>): ChainOffer? {
         if (f.active) {
             val offer = uninstall(f, files, mods)

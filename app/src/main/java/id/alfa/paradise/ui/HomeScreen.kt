@@ -24,9 +24,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -44,6 +41,7 @@ import id.alfa.paradise.ui.parts.FilterRow
 import id.alfa.paradise.ui.parts.GuideCard
 import id.alfa.paradise.ui.parts.Header
 import id.alfa.paradise.ui.parts.LogBox
+import id.alfa.paradise.ui.parts.Work
 import id.alfa.paradise.ui.theme.Muted
 
 @Composable
@@ -51,7 +49,7 @@ fun HomeScreen(vm: MainViewModel, contentPadding: PaddingValues) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val logs by vm.log.lines.collectAsStateWithLifecycle()
     val ctx = LocalContext.current
-    var filter by rememberSaveable { mutableStateOf(DriverFilter.ALL) }
+    val filter = ui.filter
     val shown = ui.files.filter(filter.keep)
         .sortedWith(compareByDescending<DriverFile> { it.active }.thenBy { it.status == FileStatus.DELETED })
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -67,7 +65,7 @@ fun HomeScreen(vm: MainViewModel, contentPadding: PaddingValues) {
         item {
             if (ui.root == RootStatus.GRANTED) {
                 Button(
-                    onClick = { picker.launch(arrayOf("*/*")) }, enabled = !ui.busy,
+                    onClick = { picker.launch(arrayOf("*/*")) },
                     modifier = Modifier.fillMaxWidth().height(52.dp),
                 ) {
                     Icon(Icons.Filled.Add, contentDescription = null)
@@ -85,18 +83,18 @@ fun HomeScreen(vm: MainViewModel, contentPadding: PaddingValues) {
         item {
             Text("Driver Terpasang", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         }
-        item { FilterRow(ui.files, filter) { filter = it } }
+        item { FilterRow(ui.files, filter, vm::setFilter) }
         if (shown.isEmpty()) {
             item { EmptyHint(filter) }
         }
         items(shown, key = { it.name + it.status }) { f ->
-            DriverCard(f, ui.busy, onOpen = { vm.openSheet(f.name) }, onToggle = { vm.toggle(f.name) })
+            DriverCard(f, workOf(ui, f.name), onOpen = { vm.openSheet(f.name) }, onToggle = { vm.toggle(f.name) })
         }
     }
 
     ui.sheet?.let { name -> ui.files.firstOrNull { it.name == name } }?.let { f ->
         DriverSheet(
-            f, ui.busy,
+            f, workOf(ui, f.name),
             onDismiss = { vm.openSheet(null) },
             onToggle = { vm.toggle(f.name) },
             onDelete = { vm.delete(f.name) },
@@ -113,16 +111,22 @@ private fun ChainDialog(offer: ChainOffer, onAccept: () -> Unit, onDismiss: () -
         title = { Text(offer.title) },
         text = { Text(offer.message + "\n\n" + offer.steps.mapIndexed { i, s -> "${i + 1}. $s" }.joinToString("\n")) },
         confirmButton = {
-            TextButton(onClick = onAccept) { Text(if (offer.unload) "Lepas Berurutan" else "Pasang Berurutan") }
+            TextButton(onClick = onAccept) { Text(if (offer.unload) "Hentikan Berurutan" else "Mulai Berurutan") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Batal") } },
     )
 }
 
+private fun workOf(ui: UiState, name: String) = when (name) {
+    ui.working -> Work.RUNNING
+    in ui.queued -> Work.QUEUED
+    else -> Work.IDLE
+}
+
 @Composable
 private fun EmptyHint(filter: DriverFilter) {
     val text = when (filter) {
-        DriverFilter.ACTIVE -> "Belum ada driver aktif. Tekan Pasang di salah satu kartu."
+        DriverFilter.ACTIVE -> "Belum ada driver yang jalan. Tekan Mulai di salah satu kartu."
         else -> "Belum ada berkas di sini. Tekan Upload & Pasang Driver, atau taruh .ko/.sh di /data/local/tmp."
     }
     Text(text, color = Muted, style = MaterialTheme.typography.bodyMedium)

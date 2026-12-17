@@ -1,4 +1,4 @@
-// Kartu driver: ikon jenis, nama, badge status, satu baris ringkasan, satu tombol Pasang/Lepas. Ketuk kartu untuk detail.
+// Kartu driver: ikon jenis, nama, badge status, satu baris ringkasan, satu tombol Mulai/Hentikan. Ketuk kartu untuk detail.
 package id.alfa.paradise.ui.parts
 
 import androidx.compose.foundation.BorderStroke
@@ -13,9 +13,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -68,7 +72,7 @@ fun typeTint(f: DriverFile): Color = when {
 }
 
 @Composable
-fun DriverCard(f: DriverFile, busy: Boolean, onOpen: () -> Unit, onToggle: () -> Unit) {
+fun DriverCard(f: DriverFile, work: Work, onOpen: () -> Unit, onToggle: () -> Unit) {
     val border = if (f.active) BorderStroke(1.dp, Ok.copy(alpha = 0.6f)) else null
     Card(
         Modifier.fillMaxWidth().clickable(onClick = onOpen),
@@ -89,14 +93,15 @@ fun DriverCard(f: DriverFile, busy: Boolean, onOpen: () -> Unit, onToggle: () ->
                 }
             }
             Spacer(Modifier.width(8.dp))
-            ActionButton(f, busy, onToggle)
+            ActionButton(f, work, onToggle)
         }
     }
 }
 
 private fun summaryLine(f: DriverFile): String {
     val warn = if (f.info.vermagicMatch == VermagicMatch.MISMATCH) "⚠ kernel beda · " else ""
-    return warn + f.summary
+    val ready = if (!f.active && f.status != FileStatus.DELETED && f.type != FileType.OTHER) "siap dimulai · " else ""
+    return warn + ready + f.summary
 }
 
 @Composable
@@ -111,19 +116,28 @@ fun SmallBadge(text: String, color: Color) {
 }
 
 @Composable
-private fun ActionButton(f: DriverFile, busy: Boolean, onToggle: () -> Unit) {
+fun ActionButton(f: DriverFile, work: Work, onToggle: () -> Unit, modifier: Modifier = Modifier) {
     if (f.type == FileType.OTHER) return
     if (f.status == FileStatus.DELETED && !f.active) return
     val pad = ButtonDefaults.ButtonWithIconContentPadding
-    if (f.active) {
-        FilledTonalButton(onClick = onToggle, enabled = !busy, contentPadding = pad) {
-            Icon(painterResource(R.drawable.ic_stop), contentDescription = null, modifier = Modifier.size(16.dp))
-            Text(" Lepas")
+    when {
+        work == Work.RUNNING -> OutlinedButton(onClick = {}, enabled = false, contentPadding = pad, modifier = modifier) {
+            CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+            Text(" Proses…")
         }
-    } else {
-        Button(onClick = onToggle, enabled = !busy, contentPadding = pad) {
-            Icon(painterResource(R.drawable.ic_bolt), contentDescription = null, modifier = Modifier.size(16.dp))
-            Text(" Pasang")
+        work == Work.QUEUED -> OutlinedButton(onClick = {}, enabled = false, contentPadding = pad, modifier = modifier) {
+            Text("Antre…")
+        }
+        f.active -> FilledTonalButton(onClick = onToggle, contentPadding = pad, modifier = modifier) {
+            Icon(painterResource(R.drawable.ic_stop), contentDescription = null, modifier = Modifier.size(16.dp))
+            Text(" Hentikan")
+        }
+        else -> Button(onClick = onToggle, contentPadding = pad, modifier = modifier) {
+            Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+            Text(" Mulai")
         }
     }
 }
+
+/** Keadaan proses satu kartu: tidak sedang apa-apa, antre, atau sedang dikerjakan. */
+enum class Work { IDLE, QUEUED, RUNNING }

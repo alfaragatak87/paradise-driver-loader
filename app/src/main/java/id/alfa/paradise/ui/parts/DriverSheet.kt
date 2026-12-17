@@ -1,4 +1,4 @@
-// Bottom Sheet detail driver: ringkasan mudah dibaca, detail teknis hasil auto-inspector, tombol Pasang/Lepas, Hapus (dengan konfirmasi), Lupakan.
+// Bottom Sheet detail driver: ringkasan mudah dibaca, detail teknis hasil auto-inspector, tombol Mulai/Hentikan, Hapus (dengan konfirmasi), Lupakan.
 package id.alfa.paradise.ui.parts
 
 import androidx.compose.foundation.layout.Arrangement
@@ -10,7 +10,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -45,7 +44,7 @@ import java.util.Locale
 @Composable
 fun DriverSheet(
     f: DriverFile,
-    busy: Boolean,
+    work: Work,
     onDismiss: () -> Unit,
     onToggle: () -> Unit,
     onDelete: () -> Unit,
@@ -62,7 +61,7 @@ fun DriverSheet(
                 }
             }
             Summary(f)
-            Actions(f, busy, onToggle, { confirm = true }, onForget)
+            Actions(f, work, onToggle, { confirm = true }, onForget)
             Text(toggleHint(f), style = MaterialTheme.typography.bodySmall, color = Muted, modifier = Modifier.padding(top = 8.dp))
             Text("Detail teknis", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 20.dp, bottom = 4.dp))
             SelectionContainer { Column { Details(f) } }
@@ -75,7 +74,7 @@ fun DriverSheet(
             text = {
                 Text(
                     "Berkas dihapus permanen dari /data/local/tmp" +
-                        (if (f.active) " dan modulnya dilepas dulu." else ".") + " Tidak bisa dibatalkan.",
+                        (if (f.active) " dan drivernya dihentikan dulu." else ".") + " Tidak bisa dibatalkan.",
                 )
             },
             confirmButton = { TextButton(onClick = { confirm = false; onDelete() }) { Text("Hapus", color = Bad) } },
@@ -94,7 +93,7 @@ private fun Summary(f: DriverFile) {
         Column(Modifier.padding(14.dp)) {
             Line(if (f.active) "● Sedang aktif" else "○ Tidak aktif", if (f.active) Ok else Muted)
             Line("${f.status.label}: ${statusHint(f.status)}", statusColor(f.status))
-            if (f.type == FileType.KO) {
+            if (f.type == FileType.KO && f.status != FileStatus.DELETED) {
                 val (t, c) = when (f.info.vermagicMatch) {
                     VermagicMatch.EXACT -> "✓ Dibuat untuk kernel ini" to Ok
                     VermagicMatch.COMPATIBLE -> "✓ Kemungkinan cocok (versi beda, flag sama)" to Ok
@@ -138,17 +137,14 @@ private fun Details(f: DriverFile) {
 }
 
 @Composable
-private fun Actions(f: DriverFile, busy: Boolean, onToggle: () -> Unit, onDelete: () -> Unit, onForget: () -> Unit) {
+private fun Actions(f: DriverFile, work: Work, onToggle: () -> Unit, onDelete: () -> Unit, onForget: () -> Unit) {
+    val idle = work == Work.IDLE
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-        if (f.type != FileType.OTHER && (f.status != FileStatus.DELETED || f.active)) {
-            Button(onClick = onToggle, enabled = !busy, modifier = Modifier.weight(1f)) {
-                Text(if (f.active) "Lepas" else "Pasang")
-            }
-        }
+        ActionButton(f, work, onToggle, Modifier.weight(1f))
         if (f.status == FileStatus.DELETED) {
-            OutlinedButton(onClick = onForget, enabled = !busy, modifier = Modifier.weight(1f)) { Text("Lupakan") }
+            OutlinedButton(onClick = onForget, enabled = idle, modifier = Modifier.weight(1f)) { Text("Lupakan") }
         } else {
-            OutlinedButton(onClick = onDelete, enabled = !busy, modifier = Modifier.weight(1f)) { Text("Hapus", color = Bad) }
+            OutlinedButton(onClick = onDelete, enabled = idle, modifier = Modifier.weight(1f)) { Text("Hapus", color = Bad) }
         }
     }
 }
@@ -162,13 +158,14 @@ private fun Field(label: String, value: String, mono: Boolean = false) {
     }
 }
 
-/** Menjelaskan beda Lepas (matikan) dan Hapus (buang berkas). */
+/** Menjelaskan beda Pasang (berkas siap), Mulai/Hentikan (jalan/mati), dan Hapus (buang berkas). */
 private fun toggleHint(f: DriverFile): String = when {
-    f.type == FileType.KO -> "Lepas hanya mematikan driver (rmmod). Berkas tetap ada dan bisa dipasang lagi. Hapus = buang berkas."
+    f.status == FileStatus.DELETED -> "Berkas sudah tidak ada di HP. Lupakan = hapus dari daftar ini."
+    f.type == FileType.KO -> "Berkas sudah terpasang. Mulai = jalankan driver (insmod). Hentikan = matikan (rmmod), berkas tetap ada. Hapus = buang berkas."
     f.type == FileType.SH && (f.info.embedsKo || f.scriptModules.isNotEmpty()) ->
-        "Lepas mematikan modul yang dimuat skrip ini. Berkas skrip tetap ada. Hapus = buang berkas."
-    f.type == FileType.SH -> "Skrip biasa hanya dijalankan sekali, tidak bisa dimatikan. Hapus = buang berkas."
-    else -> "Berkas ini tidak bisa dipasang."
+        "Berkas sudah terpasang. Mulai = jalankan skrip (memuat modul). Hentikan = matikan modul yang dimuatnya. Hapus = buang berkas."
+    f.type == FileType.SH -> "Berkas sudah terpasang. Mulai = jalankan skrip sekali. Skrip biasa tidak bisa dihentikan. Hapus = buang berkas."
+    else -> "Berkas ini tidak bisa dijalankan."
 }
 
 private fun more(n: Int) = if (n > EXPORT_PREVIEW) " … (+${n - EXPORT_PREVIEW})" else ""

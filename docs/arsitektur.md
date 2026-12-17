@@ -21,4 +21,6 @@ MainViewModel ── antrean tugas (Mutex) ── LogBus
 - **Vermagic**: kernel memakai `CONFIG_MODVERSIONS=y`, jadi kernel hanya membandingkan flag vermagic (bukan versi);
   versi beda + flag sama = "COMPATIBLE" (CRC simbol yang menentukan). Contoh: modul vendor ber-vermagic `5.15.41` tetap dimuat di kernel `5.15.178`.
 - **Paradise Kernel**: terdeteksi bila `/proc/version` atau `uname -r` mengandung "paradise". HP saat ini memakai GKI stok.
-- **Lepas sukses** dicatat `[INFO] ✓` (bukan `[SUCCESS]`), karena `[SUCCESS]` khusus untuk driver yang terverifikasi aktif.
+- **Pasang ≠ Mulai** (permintaan pengguna 17 Des): upload hanya menyimpan berkas; driver jalan setelah tombol Mulai. Pengecualian: Ganti/Timpa driver yang tadinya aktif dijalankan lagi.
+- **Hentikan sukses** dicatat `[INFO] ✓` (bukan `[SUCCESS]`), karena `[SUCCESS]` khusus untuk driver yang terverifikasi aktif.
+- **Proses per kartu**: aksi tetap dijalankan satu per satu (Mutex), tapi UI hanya menandai kartu yang sedang diproses (`working`) dan yang antre (`queued`), bukan menonaktifkan semua tombol.

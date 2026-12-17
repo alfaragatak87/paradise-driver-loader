@@ -49,7 +49,7 @@ fun LogBox(lines: List<LogLine>, onClear: () -> Unit, onCopy: () -> Unit) {
     ) {
         Box(Modifier.fillMaxWidth().height(if (big) LOG_BIG else LOG_SMALL).padding(horizontal = 10.dp, vertical = 8.dp)) {
             if (lines.isEmpty()) {
-                Text("$ log hasil Pasang/Lepas muncul di sini", color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp)
+                Text("$ log hasil Mulai/Hentikan muncul di sini", color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp)
             }
             LazyColumn(Modifier.fillMaxSize(), state = list) {
                 items(lines) { LogRow(it) }

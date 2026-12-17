@@ -61,7 +61,7 @@ fun Header(root: RootStatus, sys: SysInfo, activeDrivers: Int, busy: Boolean, on
 @Composable
 private fun StatusHero(root: RootStatus, sys: SysInfo, activeDrivers: Int) {
     val (title, hint, color) = when (root) {
-        RootStatus.GRANTED -> Triple("Siap dipakai", "Root aktif. Pilih driver lalu tekan Pasang.", Ok)
+        RootStatus.GRANTED -> Triple("Siap dipakai", "Root aktif. Pasang driver, lalu tekan Mulai.", Ok)
         RootStatus.CHECKING -> Triple("Memeriksa root…", "Tunggu sebentar.", Warn)
         RootStatus.DENIED -> Triple("Izin root ditolak", "Izinkan app ini di manager root, lalu Cek Ulang.", Bad)
         RootStatus.NO_ROOT -> Triple("Butuh izin root", "Buka manager KernelSU/Magisk, izinkan app ini.", Bad)

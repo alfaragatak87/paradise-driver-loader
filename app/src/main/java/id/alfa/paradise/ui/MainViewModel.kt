@@ -22,6 +22,7 @@ import id.alfa.paradise.driver.Uploader
 import id.alfa.paradise.log.LogBus
 import id.alfa.paradise.root.Backend
 import id.alfa.paradise.root.RootDetector
+import id.alfa.paradise.ui.parts.DriverFilter
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -41,6 +42,13 @@ data class UiState(
     val chain: ChainOffer? = null,
     val sheet: String? = null,
     val showGuide: Boolean = false,
+    /** Berkas yang sedang diproses (hanya kartunya yang menampilkan loading). */
+    val working: String? = null,
+    /** Berkas yang menunggu giliran (tombolnya sudah ditekan saat proses lain berjalan). */
+    val queued: Set<String> = emptySet(),
+    /** Filter daftar driver dan kata cari modul: disimpan di sini supaya tidak hilang saat pindah tab. */
+    val filter: DriverFilter = DriverFilter.ALL,
+    val moduleQuery: String = "",
 ) {
     val activeDrivers: Int get() = files.count { it.active }
 }
@@ -72,6 +80,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Seperti [task], tapi menandai kartu [name] sebagai antre lalu sedang diproses. */
+    private fun fileTask(name: String, block: suspend () -> Unit) {
+        if (name == _ui.value.working || name in _ui.value.queued) return
+        _ui.update { it.copy(queued = it.queued + name) }
+        task {
+            _ui.update { it.copy(queued = it.queued - name, working = name) }
+            try { block() } finally { _ui.update { it.copy(working = null) } }
+        }
+    }
+
     fun checkRoot() = task {
         _ui.update { it.copy(root = RootStatus.CHECKING) }
         val (status, msg) = RootDetector.checkSu()
@@ -97,19 +115,22 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (verbose) log.info("sync: ${files.size} berkas, ${files.count { it.active }} driver aktif, ${mods.size} modul kernel")
     }
 
+    fun setFilter(f: DriverFilter) = _ui.update { it.copy(filter = f) }
+    fun setModuleQuery(q: String) = _ui.update { it.copy(moduleQuery = q) }
+
     fun setShowAll(v: Boolean) { _ui.update { it.copy(showAll = v) }; sync() }
 
-    /** Tombol utama kartu: Pasang bila tidak aktif, Lepas bila aktif. */
-    fun toggle(name: String) = task {
-        val f = file(name) ?: return@task
+    /** Tombol utama kartu: Mulai bila belum jalan, Hentikan bila aktif. Berkas tidak pernah dihapus di sini. */
+    fun toggle(name: String) = fileTask(name) {
+        val f = file(name) ?: return@fileTask
         val s = _ui.value
         val offer = if (f.active) installer.uninstall(f, s.files, s.modules) else installer.install(f, s.files, s.modules)
         _ui.update { it.copy(chain = offer) }
         refresh()
     }
 
-    fun delete(name: String) = task {
-        val f = file(name) ?: return@task
+    fun delete(name: String) = fileTask(name) {
+        val f = file(name) ?: return@fileTask
         val offer = installer.delete(f, _ui.value.files, _ui.value.modules)
         _ui.update { it.copy(chain = offer, sheet = if (offer == null) null else it.sheet) }
         refresh()
@@ -146,12 +167,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             _ui.update { it.copy(conflict = conflict) }
             return@task
         }
-        putAndInstall(cache)
+        putFile(cache, start = false)
     }
 
-    private suspend fun putAndInstall(cache: File) {
+    /**
+     * Pasang = simpan berkas ke /data/local/tmp (belum jalan).
+     * [start] true hanya untuk "Ganti/Timpa" driver yang tadinya aktif, supaya kembali jalan seperti semula.
+     */
+    private suspend fun putFile(cache: File, start: Boolean) {
         if (!uploader.put(cache)) return
         refresh()
+        if (!start) {
+            log.info("${cache.name} terpasang, belum jalan. Tekan Mulai di kartunya.")
+            return
+        }
         val f = file(cache.name) ?: return
         val offer = installer.install(f, _ui.value.files, _ui.value.modules)
         _ui.update { it.copy(chain = offer) }
@@ -165,18 +194,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val cache = File(c.cachePath)
         when (action) {
             ConflictAction.CANCEL -> { uploader.discard(c); log.info("pasang ${c.newName} dibatalkan") }
-            ConflictAction.REPLACE -> if (releaseOld(c)) putAndInstall(cache) else uploader.discard(c)
+            ConflictAction.REPLACE -> if (releaseOld(c)) putFile(cache, start = c.activeModule != null) else uploader.discard(c)
             ConflictAction.DELETE_OLD -> deleteOld(c, cache)
         }
         refresh()
     }
 
-    /** Lepas modul lama yang bentrok. Output: false bila gagal (upload dibatalkan). */
+    /** Hentikan modul lama yang bentrok. Output: false bila gagal (upload dibatalkan). */
     private suspend fun releaseOld(c: Conflict): Boolean {
         val m = c.activeModule ?: return true
         val users = _ui.value.modules.firstOrNull { it.name == m }?.usedBy.orEmpty()
         if (users.isNotEmpty()) {
-            log.failed(ErrStage.COLLISION, "$m masih dipakai ${users.joinToString()}, lepas dulu secara berurutan")
+            log.failed(ErrStage.COLLISION, "$m masih dipakai ${users.joinToString()}, hentikan dulu secara berurutan")
             return false
         }
         return installer.unloadOne(m)
@@ -187,10 +216,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val old = c.oldFile?.let(::file)
         if (old != null) installer.delete(old, _ui.value.files, _ui.value.modules)
         refresh()
-        if (uploader.put(cache)) log.info("${c.newName} disimpan, belum dipasang. Tekan Pasang di kartunya.")
+        if (uploader.put(cache)) log.info("${c.newName} terpasang, belum jalan. Tekan Mulai di kartunya.")
     }
-
-    fun dismissConflict() = resolve(ConflictAction.CANCEL)
 
     /** Panduan 3 langkah di Beranda: tampil sampai pengguna menutupnya sekali. */
     fun dismissGuide() {

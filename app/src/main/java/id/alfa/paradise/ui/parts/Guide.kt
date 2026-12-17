@@ -23,9 +23,9 @@ import id.alfa.paradise.driver.DriverFile
 import id.alfa.paradise.driver.FileType
 
 private val STEPS = listOf(
-    "Simpan driver (.ko) atau skrip (.sh) lewat tombol Upload, atau taruh di /data/local/tmp.",
-    "Pasang = nyalakan driver. Lepas = matikan, berkas tetap tersimpan dan bisa dipasang lagi kapan saja. Membuang berkas hanya lewat Hapus di detail.",
-    "Lihat hasil di kotak log: hijau [SUCCESS] = benar-benar aktif, merah [FAILED] = gagal + lokasi errornya.",
+    "Pasang: tekan Upload & Pasang Driver untuk menyimpan .ko/.sh ke HP (atau taruh di /data/local/tmp). Driver belum jalan.",
+    "Mulai: tekan Mulai di kartunya untuk menjalankan. Hentikan untuk mematikan, berkas tetap ada. Ketuk kartu untuk info lengkap.",
+    "Cek hasil di log: hijau [SUCCESS] = benar-benar aktif, merah [FAILED] = gagal + lokasi errornya.",
 )
 
 @Composable

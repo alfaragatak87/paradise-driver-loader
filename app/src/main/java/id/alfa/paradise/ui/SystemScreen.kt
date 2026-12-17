@@ -16,9 +16,6 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,7 +36,7 @@ import id.alfa.paradise.ui.theme.Muted
 fun SystemScreen(vm: MainViewModel, contentPadding: PaddingValues) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val s = ui.sys
-    var query by rememberSaveable { mutableStateOf("") }
+    val query = ui.moduleQuery
     val mods = ui.modules.filter { query.isBlank() || it.name.contains(query.trim(), ignoreCase = true) }
     LazyColumn(
         contentPadding = PaddingValues(16.dp),
@@ -79,7 +76,7 @@ fun SystemScreen(vm: MainViewModel, contentPadding: PaddingValues) {
         }
         item {
             OutlinedTextField(
-                value = query, onValueChange = { query = it }, singleLine = true,
+                value = query, onValueChange = vm::setModuleQuery, singleLine = true,
                 label = { Text("Cari modul") }, modifier = Modifier.fillMaxWidth(),
             )
         }
