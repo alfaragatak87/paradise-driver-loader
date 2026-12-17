@@ -1,0 +1,6 @@
+id=paradise_driver_root
+name=Paradise Driver Root
+version=v@VERSION@
+versionCode=@CODE@
+author=alfaragatak87
+description=Backend root + APK Paradise Driver Loader v@VERSION@. Buka app untuk Mulai/Berhenti driver.

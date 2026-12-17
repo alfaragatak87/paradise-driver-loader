@@ -60,6 +60,7 @@ class Engine(private val app: Application) {
             it.copy(
                 showGuide = !prefs.getBoolean(KEY_GUIDE_DONE, false),
                 tab = prefs.getInt(KEY_TAB, 0),
+                appVersion = runCatching { app.packageManager.getPackageInfo(app.packageName, 0).versionName }.getOrNull().orEmpty(),
                 filter = runCatching { DriverFilter.valueOf(prefs.getString(KEY_FILTER, null)!!) }.getOrDefault(DriverFilter.ALL),
             )
         }
@@ -121,7 +122,20 @@ class Engine(private val app: Application) {
         val mods = repo.modules()
         val files = repo.scan(_ui.value.showAll, _ui.value.sys.kernel, mods)
         _ui.update { it.copy(modules = mods, files = files) }
+        syncModule(files)
         if (verbose) log.info(t("sync: ${files.size} berkas, ${files.count { it.active }} driver aktif, ${mods.size} modul kernel", "sync: ${files.size} files, ${files.count { it.active }} drivers running, ${mods.size} kernel modules"))
+    }
+
+    /** Tulis status ke deskripsi modul KernelSU pendamping (bila ada) dan baca versinya. */
+    private suspend fun syncModule(files: List<id.alfa.paradise.driver.DriverFile>) {
+        val ver = _ui.value.appVersion
+        val desc = t(
+            "APK v$ver · ${files.count { it.active }} driver aktif · ${files.size} berkas · modul paradise: ${_ui.value.paradise}",
+            "APK v$ver · ${files.count { it.active }} drivers running · ${files.size} files · paradise module: ${_ui.value.paradise}",
+        )
+        val rec = backend.call("modsync", desc).first("KSUMOD") ?: return
+        val installed = rec.col(0).takeIf { it.isNotBlank() && it != "none" }
+        _ui.update { it.copy(ksuModule = installed, ksuModuleOn = rec.col(2) == "1") }
     }
 
     fun setFilter(f: DriverFilter) { prefs.edit().putString(KEY_FILTER, f.name).apply(); _ui.update { it.copy(filter = f) } }

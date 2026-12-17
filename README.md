@@ -51,6 +51,15 @@ Paradise Driver Loader menggantinya dengan tombol: **Pasang → Mulai → Berhen
 
 Lewat komputer (adb): `adb install -r paradise-driver-loader-debug.apk`
 
+### Atau lewat modul KernelSU / Magisk (opsional)
+Unduh `paradise-driver-root-v<versi>.zip` dari Releases, lalu pasang di manager (tab **Modul** → **Install from storage**). Modul ini:
+- muncul di tab Modul dengan versi yang sama dengan APK, dan deskripsinya diperbarui oleh app (jumlah driver aktif, dll.);
+- memasang/memperbarui APK otomatis (saat dipasang dan tiap boot) dan langsung memberi izin root ke app di KernelSU;
+- punya tombol **Action** untuk membuka app;
+- tidak me-mount apa pun ke `/system` (`skip_mount`).
+
+Status modul terlihat di tab **Sistem** app (terpasang/aktif dan apakah versinya sama dengan app).
+
 ## Cara pakai
 
 1. **Pasang**: tekan **Upload & Pasang Driver** dan pilih berkas `.ko` / `.sh`. Bisa juga menaruh berkasnya langsung di `/data/local/tmp`.
@@ -81,3 +90,4 @@ Kotlin + Jetpack Compose (Material You gelap). Semua perintah root dijalankan ol
 - Protokol backend `pdr.sh`: [`docs/backend.md`](docs/backend.md)
 - Format `state.json`: [`docs/state-json.md`](docs/state-json.md)
 - Cara uji di HP: [`uji/cara-uji.md`](uji/cara-uji.md)
+- Modul KernelSU: [`module/README.md`](module/README.md), build zip: `python module/build.py` (setelah `assembleDebug`)

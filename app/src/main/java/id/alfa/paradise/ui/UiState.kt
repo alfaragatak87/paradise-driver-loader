@@ -34,6 +34,11 @@ data class UiState(
     val tab: Int = 0,
     /** Sedang refresh karena layar digeser ke bawah. */
     val refreshing: Boolean = false,
+    /** Versi app ini (versionName). */
+    val appVersion: String = "",
+    /** Modul KernelSU pendamping: versi (mis. "v1.1") atau null bila belum terpasang; [ksuModuleOn] = aktif. */
+    val ksuModule: String? = null,
+    val ksuModuleOn: Boolean = false,
 ) {
     val activeDrivers: Int get() = files.count { it.active }
 

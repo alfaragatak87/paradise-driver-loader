@@ -12,6 +12,7 @@ WORK=${0%/*}                       # folder privat app (tempat pdr.sh berada)
 OUTF="$WORK/.pdr_out"
 KO_TIMEOUT=30
 SH_TIMEOUT=${PDR_SH_TIMEOUT:-60}
+KSUMOD=/data/adb/modules/paradise_driver_root   # modul pendamping (opsional)
 MARK=@@PDR@@                       # awalan record kontrol pada mode exec (beda dari output skrip)
 HASH_MAX=16777216                  # berkas > 16 MB tidak di-hash pada scan "all"
 
@@ -241,6 +242,28 @@ cmd_stop() {
   out OK "$1" "dihentikan"
 }
 
+# Status modul KernelSU/Magisk pendamping: KSUMOD <versi> <versionCode> <aktif 1/0>, atau KSUMOD none.
+cmd_ksumod() {
+  if [ -f "$KSUMOD/module.prop" ]; then
+    v=$(grep '^version=' "$KSUMOD/module.prop" | cut -d= -f2)
+    c=$(grep '^versionCode=' "$KSUMOD/module.prop" | cut -d= -f2)
+    on=1; [ -f "$KSUMOD/disable" ] && on=0
+    [ -f "$KSUMOD/remove" ] && on=0
+    out KSUMOD "$v" "$c" "$on"
+  else
+    out KSUMOD none
+  fi
+}
+
+# Tulis status app ke deskripsi modul (tampil di tab Modul manager). $1 = teks.
+cmd_modsync() {
+  if [ -f "$KSUMOD/module.prop" ]; then
+    d=$(echo "$1" | tr -d '|&\\\n' | cut -c1-200)
+    grep -qxF "description=$d" "$KSUMOD/module.prop" || sed -i "s|^description=.*|description=$d|" "$KSUMOD/module.prop"
+  fi
+  cmd_ksumod
+}
+
 cmd_rm() {
   safe_name "$1"; f="$DIR/$1"
   [ -e "$f" ] || { out OK "$1" "sudah tidak ada"; exit 0; }
@@ -261,6 +284,8 @@ case "$1" in
   run) cmd_run "$2" ;;
   exec) cmd_exec "$2" ;;
   stop) cmd_stop "$2" ;;
+  ksumod) cmd_ksumod ;;
+  modsync) cmd_modsync "$2" ;;
   rm) cmd_rm "$2" ;;
   *) die ROOT_SU "perintah tidak dikenal: $1" 2 ;;
 esac

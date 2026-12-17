@@ -65,6 +65,7 @@ fun SystemScreen(vm: Engine, contentPadding: PaddingValues) {
                 "/proc/version" to s.procVersion,
             ))
         }
+        item { ModuleCard(ui) }
         item { InfoCard("Android", R.drawable.ic_terminal, Cmd, listOf(t("Versi", "Version") to "${s.android} (SDK ${s.sdk})", t("Perangkat", "Device") to s.device, "Build" to s.rom)) }
         item {
             Card(Modifier.fillMaxWidth()) {
@@ -89,6 +90,29 @@ fun SystemScreen(vm: Engine, contentPadding: PaddingValues) {
         items(mods, key = { it.name }) { ModuleRow(it) }
     }
     }
+}
+
+/** Status modul KernelSU "Paradise Driver Root" dan kecocokan versinya dengan app. */
+@Composable
+private fun ModuleCard(ui: UiState) {
+    val m = ui.ksuModule
+    val status = when {
+        m == null -> t("Belum terpasang (unduh zip modul di halaman Releases GitHub)", "Not installed (get the module zip from the GitHub Releases page)")
+        !ui.ksuModuleOn -> t("Terpasang $m, tapi nonaktif / akan dihapus", "Installed $m, but disabled / pending removal")
+        else -> t("Terpasang & aktif ($m)", "Installed & active ($m)")
+    }
+    val sync = when {
+        m == null -> "-"
+        m.removePrefix("v") == ui.appVersion -> t("✓ Versi sama dengan app (v${ui.appVersion})", "✓ Same version as the app (v${ui.appVersion})")
+        else -> t("⚠ Beda versi: modul $m, app v${ui.appVersion}. Pasang modul terbaru.", "⚠ Version mismatch: module $m, app v${ui.appVersion}. Install the latest module.")
+    }
+    InfoCard(
+        t("Modul KernelSU", "KernelSU module"), R.drawable.ic_chip, if (m != null && ui.ksuModuleOn) Ok else Muted,
+        listOf(
+            t("Paradise Driver Root", "Paradise Driver Root") to status,
+            t("Sinkron", "Sync") to sync,
+        ),
+    )
 }
 
 @Composable
