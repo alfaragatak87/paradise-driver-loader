@@ -1,0 +1,44 @@
+// Penampung log gaya terminal untuk kotak log di Beranda.
+package id.alfa.paradise.log
+
+import id.alfa.paradise.driver.ErrStage
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+enum class Level(val tag: String) { INFO("[INFO]"), CMD("[$]"), WARN("[WARN]"), SUCCESS("[SUCCESS]"), FAILED("[FAILED]") }
+
+data class LogLine(val time: String, val level: Level, val text: String) {
+    fun render() = "$time ${level.tag} $text"
+}
+
+class LogBus {
+    private val fmt = SimpleDateFormat("HH:mm:ss", Locale.US)
+    private val _lines = MutableStateFlow<List<LogLine>>(emptyList())
+    val lines: StateFlow<List<LogLine>> = _lines
+
+    fun add(level: Level, text: String) {
+        val line = LogLine(fmt.format(Date()), level, text)
+        _lines.update { (it + line).takeLast(MAX_LINES) }
+    }
+
+    fun info(t: String) = add(Level.INFO, t)
+    fun cmd(t: String) = add(Level.CMD, t)
+    fun warn(t: String) = add(Level.WARN, t)
+
+    /** Hanya dipanggil setelah verifikasi nyata (/proc/modules atau exit code 0). */
+    fun success(t: String) = add(Level.SUCCESS, t)
+
+    fun failed(stage: ErrStage, why: String) = add(Level.FAILED, "${stage.name}: $why")
+
+    fun clear() = _lines.update { emptyList() }
+
+    fun text(): String = _lines.value.joinToString("\n") { it.render() }
+
+    companion object {
+        const val MAX_LINES = 400
+    }
+}

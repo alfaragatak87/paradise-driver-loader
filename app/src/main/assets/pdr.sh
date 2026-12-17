@@ -1,0 +1,213 @@
+#!/system/bin/sh
+# Paradise Driver Root (pdr.sh): backend root untuk Paradise Driver Loader.
+# Dipanggil app lewat: su -c sh <filesDir>/pdr.sh <perintah> [arg...]
+# Keluaran: satu record per baris, kolom dipisah TAB. Protokol lengkap: docs/backend.md
+# Tidak pernah membuat subfolder atau berkas sementara di /data/local/tmp.
+
+DIR=/data/local/tmp
+T=$(printf '\t')
+ESC=$(printf '\033')
+WORK=${0%/*}                       # folder privat app (tempat pdr.sh berada)
+[ -d "$WORK" ] || WORK=/dev
+OUTF="$WORK/.pdr_out"
+KO_TIMEOUT=30
+SH_TIMEOUT=${PDR_SH_TIMEOUT:-60}
+HASH_MAX=16777216                  # berkas > 16 MB tidak di-hash pada scan "all"
+
+out() { _r=$1; shift; for c in "$@"; do _r="$_r$T$c"; done; echo "$_r"; }
+die() { out ERR "$1" "$2"; exit "${3:-1}"; }
+
+safe_name() {
+  case "$1" in
+    ""|.|..|*/*) die FILE_IO "nama berkas tidak valid: '$1'" ;;
+  esac
+}
+
+# Satu baris, tanpa TAB/CR, supaya aman dalam satu kolom.
+flat() { tr '\t\r\n' '   ' | sed 's/  */ /g; s/ $//'; }
+
+# Ambil satu field .modinfo dari .ko (modinfo toybox, fallback strings).
+ko_field() {
+  _v=$(modinfo -F "$1" "$2" 2>/dev/null | flat)
+  [ -z "$_v" ] && _v=$(strings "$2" 2>/dev/null | grep "^$1=" | cut -d= -f2- | flat)
+  echo "$_v"
+}
+
+modname_of() {
+  _n=$(ko_field name "$1" | cut -d' ' -f1)
+  [ -z "$_n" ] && { _n=${1##*/}; _n=${_n%.ko}; }
+  echo "$_n" | tr '-' '_'
+}
+
+mod_line() { grep "^$1 " /proc/modules; }
+mod_live() { mod_line "$1" | grep -q ' Live '; }
+
+root_type() {
+  if [ -x /data/adb/ksud ]; then
+    _v=$(/data/adb/ksud -V 2>/dev/null | cut -d' ' -f2)
+    if /data/adb/ksud --help 2>/dev/null | head -n1 | grep -qi next; then
+      out ROOT kernelsu_next "$_v"
+    else
+      out ROOT kernelsu "$_v"
+    fi
+  elif [ -d /data/adb/apd ] || [ -x /data/adb/apd ]; then
+    out ROOT apatch "$(cat /data/adb/ap/version 2>/dev/null)"
+  elif [ -d /data/adb/magisk ] || command -v magisk >/dev/null 2>&1; then
+    out ROOT magisk "$(magisk -v 2>/dev/null)"
+  else
+    out ROOT generic "$(su -v 2>/dev/null)"
+  fi
+}
+
+cmd_info() {
+  root_type
+  out KERNEL "$(uname -r)"
+  out PROCVER "$(cat /proc/version | flat)"
+  out ANDROID "$(getprop ro.build.version.release)" "$(getprop ro.build.version.sdk)"
+  out DEVICE "$(getprop ro.product.manufacturer)" "$(getprop ro.product.model)" "$(getprop ro.product.device)"
+  out ROM "$(getprop ro.build.display.id)"
+  out SELINUX "$(getenforce 2>/dev/null)"
+  if grep -qi paradise /proc/version || uname -r | grep -qi paradise; then
+    out PARADISE 1
+  else
+    out PARADISE 0
+  fi
+}
+
+cmd_modules() {
+  while read -r n s r u st rest; do
+    out MOD "$n" "$s" "$r" "$u" "$st"
+  done < /proc/modules
+}
+
+cmd_scan() {
+  for f in "$DIR"/* "$DIR"/.[!.]*; do
+    [ -f "$f" ] || continue
+    n=${f##*/}
+    case "$n" in
+      *.ko|*.sh) ;;
+      *) [ "$1" = all ] || continue ;;
+    esac
+    set -- "$1" $(stat -c '%s %Y %u' "$f")
+    if [ "$2" -gt "$HASH_MAX" ]; then h=-; else h=$(sha256sum "$f" | cut -d' ' -f1); fi
+    out FILE "$n" "$2" "$3" "$4" "$h"
+  done
+}
+
+inspect_ko() {
+  out KO "$(modname_of "$1")" "$(ko_field description "$1")" "$(ko_field author "$1")" \
+    "$(ko_field depends "$1")" "$(ko_field vermagic "$1")" "$(ko_field license "$1")"
+  out EXPORTS "$(strings "$1" 2>/dev/null | sed -n 's/^__ksymtab_//p' | sort -u | head -n 300 | tr '\n' ' ')"
+}
+
+inspect_sh() {
+  d=$(head -n 40 "$1" | grep -m1 -iE '^#[[:space:]]*desc(ription)?[[:space:]]*[:=]' | sed 's/^#[^:=]*[:=][[:space:]]*//' | flat)
+  a=$(head -n 40 "$1" | grep -m1 -iE '^#[[:space:]]*author[[:space:]]*[:=]' | sed 's/^#[^:=]*[:=][[:space:]]*//' | flat)
+  tg=$(grep -aoE '/(sys|proc|dev)/[A-Za-z0-9_./-]+' "$1" 2>/dev/null | grep -v '^/dev/null$' | sort -u | head -n 25 | tr '\n' ' ')
+  emb=0; grep -aqE 'insmod|EMBEDDED_KO|\.ko' "$1" && emb=1
+  out SH "$d" "$a" "$tg" "$emb" "$(wc -l < "$1")"
+}
+
+cmd_inspect() {
+  safe_name "$1"; f="$DIR/$1"
+  [ -f "$f" ] || die FILE_IO "berkas tidak ada: $f"
+  case "$1" in
+    *.ko) inspect_ko "$f" ;;
+    *.sh) inspect_sh "$f" ;;
+  esac
+  if [ -n "$2" ] && [ -f "$2" ]; then
+    out PKGHINT "$(grep -aoFf "$2" "$f" 2>/dev/null | sort -u | head -n 5 | tr '\n' ' ')"
+  fi
+}
+
+cmd_put() {
+  safe_name "$2"
+  [ -f "$1" ] || die FILE_IO "sumber tidak ada: $1"
+  cp "$1" "$DIR/$2.pdrnew" 2>"$OUTF" || die FILE_IO "cp gagal: $(flat < "$OUTF")"
+  mv -f "$DIR/$2.pdrnew" "$DIR/$2" 2>"$OUTF" || die FILE_IO "mv gagal: $(flat < "$OUTF")"
+  case "$2" in *.sh) chmod 755 "$DIR/$2" ;; *) chmod 644 "$DIR/$2" ;; esac
+  out OK "$2" "$(sha256sum "$DIR/$2" | cut -d' ' -f1)"
+}
+
+# Klasifikasi kegagalan insmod -> lokasi error.
+ko_fail() {
+  _all="$1 $2"
+  case "$_all" in
+    *"Unknown symbol"*) _st=KERNEL_MOD ;;
+    *disagrees*|*"version magic"*|*"Exec format"*|*"Invalid module format"*|*"module verification"*) _st=KERNEL_COMPAT ;;
+    *"File exists"*) _st=COLLISION ;;
+    *) _st=KERNEL_MOD ;;
+  esac
+  echo "$2" | grep -o 'Unknown symbol [A-Za-z0-9_.]*' | cut -d' ' -f3 | sort -u | while read -r s; do out USYM "$s"; done
+  echo "$2" | while read -r l; do [ -n "$l" ] && out DMESG "$l"; done
+  die "$_st" "insmod $3: ${1:-gagal tanpa pesan}"
+}
+
+cmd_load() {
+  safe_name "$1"; f="$DIR/$1"
+  [ -f "$f" ] || die FILE_IO "berkas tidak ada: $f"
+  m=$(modname_of "$f")
+  if mod_live "$m"; then out OK "$m" "sudah aktif"; exit 0; fi
+  res=$(timeout "$KO_TIMEOUT" insmod "$f" 2>&1 | flat)
+  if mod_live "$m"; then out OK "$m" "terverifikasi di /proc/modules"; exit 0; fi
+  dm=$(dmesg 2>/dev/null | tail -n 60 | grep -iE "$m|Unknown symbol|disagrees|version magic|module verification|Invalid module" | tail -n 12)
+  ko_fail "$res" "$dm" "$1"
+}
+
+cmd_unload() {
+  m=$(echo "$1" | tr '-' '_')
+  set -- $(mod_line "$m")
+  [ -n "$1" ] || { out OK "$m" "sudah tidak aktif"; exit 0; }
+  if [ "$4" != "-" ] && [ -n "$4" ]; then
+    ub=$(echo "$4" | sed 's/,$//')
+    out USEDBY "$(echo "$ub" | tr ',' ' ')"
+    die KERNEL_MOD "$m masih dipakai oleh: $ub"
+  fi
+  res=$(timeout "$KO_TIMEOUT" rmmod "$m" 2>&1 | flat)
+  if mod_line "$m" >/dev/null; then
+    dmesg 2>/dev/null | tail -n 30 | grep -i "$m" | tail -n 6 | while read -r l; do out DMESG "$l"; done
+    die KERNEL_MOD "rmmod $m: ${res:-modul masih ada di /proc/modules}"
+  fi
+  out OK "$m" "hilang dari /proc/modules"
+}
+
+cmd_run() {
+  safe_name "$1"; f="$DIR/$1"
+  [ -f "$f" ] || die FILE_IO "berkas tidak ada: $f"
+  before=$(cut -d' ' -f1 /proc/modules | sort)
+  timeout "$SH_TIMEOUT" sh "$f" </dev/null >"$OUTF" 2>&1
+  rc=$?
+  sed "s/$ESC\[[0-9;?]*[A-Za-z]//g; s/$ESC//g" "$OUTF" | tr -d '\r' | tail -n 200 | while read -r l; do
+    [ -n "$l" ] && out OUT "$l"
+  done
+  rm -f "$OUTF"
+  after=$(cut -d' ' -f1 /proc/modules | sort)
+  for n in $after; do echo "$before" | grep -qx "$n" || out NEWMOD "$n"; done
+  for n in $before; do echo "$after" | grep -qx "$n" || out GONEMOD "$n"; done
+  out RC "$rc"
+  [ "$rc" = 124 ] && die SCRIPT_EXEC "timeout ${SH_TIMEOUT} detik: sh $1" "$rc"
+  [ "$rc" = 0 ] || die SCRIPT_EXEC "sh $1 keluar dengan kode $rc" "$rc"
+  out OK "$1" "exit code 0"
+}
+
+cmd_rm() {
+  safe_name "$1"; f="$DIR/$1"
+  [ -e "$f" ] || { out OK "$1" "sudah tidak ada"; exit 0; }
+  rm -f "$f" 2>"$OUTF"
+  [ -e "$f" ] && die FILE_IO "rm gagal: $(flat < "$OUTF")"
+  rm -f "$OUTF"
+  out OK "$1" "dihapus"
+}
+
+case "$1" in
+  info) cmd_info ;;
+  modules) cmd_modules ;;
+  scan) cmd_scan "$2" ;;
+  inspect) cmd_inspect "$2" "$3" ;;
+  put) cmd_put "$2" "$3" ;;
+  load) cmd_load "$2" ;;
+  unload) cmd_unload "$2" ;;
+  run) cmd_run "$2" ;;
+  rm) cmd_rm "$2" ;;
+  *) die ROOT_SU "perintah tidak dikenal: $1" 2 ;;
+esac

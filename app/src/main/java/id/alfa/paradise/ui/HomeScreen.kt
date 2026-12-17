@@ -1,0 +1,113 @@
+// Tab Beranda: header, tombol Upload & Pasang, banner konflik, kotak log, daftar Driver Terpasang, bottom sheet & dialog berurutan.
+package id.alfa.paradise.ui
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import id.alfa.paradise.driver.ChainOffer
+import id.alfa.paradise.driver.RootStatus
+import id.alfa.paradise.ui.parts.ConflictBanner
+import id.alfa.paradise.ui.parts.DriverCard
+import id.alfa.paradise.ui.parts.DriverSheet
+import id.alfa.paradise.ui.parts.Header
+import id.alfa.paradise.ui.parts.LogBox
+import id.alfa.paradise.ui.theme.Muted
+
+@Composable
+fun HomeScreen(vm: MainViewModel, contentPadding: PaddingValues) {
+    val ui by vm.ui.collectAsStateWithLifecycle()
+    val logs by vm.log.lines.collectAsStateWithLifecycle()
+    val ctx = LocalContext.current
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri?.let(vm::upload)
+    }
+
+    LazyColumn(
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier.padding(contentPadding),
+    ) {
+        item { Header(ui.root, ui.sys, ui.activeDrivers, ui.busy, vm::sync) }
+        item {
+            if (ui.root == RootStatus.GRANTED) {
+                Button(
+                    onClick = { picker.launch(arrayOf("*/*")) }, enabled = !ui.busy,
+                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                ) {
+                    Icon(Icons.Filled.Add, contentDescription = null)
+                    Text("  Upload & Pasang Driver")
+                }
+            } else {
+                Button(onClick = vm::checkRoot, enabled = !ui.busy, modifier = Modifier.fillMaxWidth().height(52.dp)) {
+                    Text("Cek Ulang / Minta Izin Root")
+                }
+            }
+        }
+        ui.conflict?.let { c -> item { ConflictBanner(c, !ui.busy, vm::resolve) } }
+        item { LogBox(logs, vm.log::clear) { copy(ctx, vm.log.text()) } }
+        item {
+            Text("Driver Terpasang", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        }
+        if (ui.files.isEmpty()) {
+            item { Text("Belum ada .ko/.sh di /data/local/tmp", color = Muted) }
+        }
+        items(ui.files, key = { it.name + it.status }) { f ->
+            DriverCard(f, ui.busy, onOpen = { vm.openSheet(f.name) }, onToggle = { vm.toggle(f.name) })
+        }
+    }
+
+    ui.sheet?.let { name -> ui.files.firstOrNull { it.name == name } }?.let { f ->
+        DriverSheet(
+            f, ui.busy,
+            onDismiss = { vm.openSheet(null) },
+            onToggle = { vm.toggle(f.name) },
+            onDelete = { vm.delete(f.name) },
+            onForget = { vm.forget(f.name) },
+        )
+    }
+    ui.chain?.let { ChainDialog(it, vm::acceptChain, vm::dismissChain) }
+}
+
+@Composable
+private fun ChainDialog(offer: ChainOffer, onAccept: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(offer.title) },
+        text = { Text(offer.message + "\n\n" + offer.steps.mapIndexed { i, s -> "${i + 1}. $s" }.joinToString("\n")) },
+        confirmButton = {
+            TextButton(onClick = onAccept) { Text(if (offer.unload) "Lepas Berurutan" else "Pasang Berurutan") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Batal") } },
+    )
+}
+
+private fun copy(ctx: Context, text: String) {
+    val cm = ctx.getSystemService(ClipboardManager::class.java)
+    cm.setPrimaryClip(ClipData.newPlainText("Paradise log", text))
+    Toast.makeText(ctx, "Log disalin", Toast.LENGTH_SHORT).show()
+}
