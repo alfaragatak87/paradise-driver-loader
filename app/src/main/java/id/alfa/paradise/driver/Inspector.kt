@@ -1,6 +1,7 @@
 // Auto-inspector: mengurai hasil `pdr.sh inspect`, menebak kegunaan, mencocokkan vermagic, dan menentukan asal berkas.
 package id.alfa.paradise.driver
 
+import id.alfa.paradise.ui.t
 import android.content.pm.PackageManager
 import id.alfa.paradise.root.BackendResult
 
@@ -10,10 +11,10 @@ object Inspector {
         listOf("cpufreq", "sched", "/cpu", "cpu_") to "CPU",
         listOf("thermal") to "Thermal",
         listOf("input", "touch", "_ts", "tp_", "focaltech", "goodix") to "Touch",
-        listOf("zram", "/vm/", "lmk", "swappiness") to "Memori",
+        listOf("zram", "/vm/", "lmk", "swappiness") to t("Memori", "Memory"),
         listOf("wlan", "wifi") to "Wi-Fi",
         listOf("audio", "snd", "sound") to "Audio",
-        listOf("camera", "cam_") to "Kamera",
+        listOf("camera", "cam_") to t("Kamera", "Camera"),
         listOf("block/", "iosched", "scheduler") to "I/O",
     )
 
@@ -33,7 +34,7 @@ object Inspector {
             )
             val haystack = "$name ${info.description} ${info.moduleName}".lowercase()
             return info.copy(
-                purpose = guess(haystack) ?: "Modul kernel",
+                purpose = guess(haystack) ?: t("Modul kernel", "Kernel module"),
                 vermagicMatch = matchVermagic(info.vermagic, kernel),
             )
         }
@@ -44,9 +45,9 @@ object Inspector {
             val emb = r.first("EMBED")
             val embName = emb?.col(0)?.ifBlank { null }
             val purpose = guess(haystack) ?: when {
-                embName != null -> "Pemuat modul $embName"
-                embeds -> "Pemuat modul (.ko)"
-                else -> "Skrip umum"
+                embName != null -> t("Pemuat modul $embName", "Module loader: $embName")
+                embeds -> t("Pemuat modul (.ko)", "Module loader (.ko)")
+                else -> t("Skrip umum", "General script")
             }
             return DriverInfo(
                 description = sh.col(0).ifBlank { emb?.col(2).orEmpty() }, author = sh.col(1), targets = targets,
@@ -56,7 +57,7 @@ object Inspector {
                 vermagicMatch = if (emb != null) matchVermagic(emb.col(1), kernel) else VermagicMatch.UNKNOWN,
             )
         }
-        return DriverInfo(pkgHints = hints, purpose = "Berkas lain")
+        return DriverInfo(pkgHints = hints, purpose = t("Berkas lain", "Other file"))
     }
 
     private fun guess(text: String): String? =
@@ -85,8 +86,8 @@ object Inspector {
 
     /** Label asal: diunggah lewat app (tercatat di state.json) atau eksternal (MT Manager/adb/app lain). */
     fun origin(entry: StateEntry?, sha: String, owner: String): String = when {
-        entry?.origin == "app" && entry.sha256 == sha -> "Upload app"
-        entry?.origin == "app" -> "Upload app, lalu ditimpa dari luar"
-        else -> "Eksternal ($owner)"
+        entry?.origin == "app" && entry.sha256 == sha -> t("Upload app", "App upload")
+        entry?.origin == "app" -> t("Upload app, lalu ditimpa dari luar", "App upload, later overwritten externally")
+        else -> t("Eksternal ($owner)", "External ($owner)")
     }
 }

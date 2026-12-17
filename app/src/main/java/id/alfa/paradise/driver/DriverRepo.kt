@@ -1,6 +1,7 @@
 // Scan /data/local/tmp + /proc/modules lewat pdr.sh, lalu hitung status BARU/DIGANTI/TIDAK BERUBAH/DIHAPUS dari state.json.
 package id.alfa.paradise.driver
 
+import id.alfa.paradise.ui.t
 import android.content.Context
 import id.alfa.paradise.log.LogBus
 import id.alfa.paradise.root.Backend
@@ -66,7 +67,7 @@ class DriverRepo(
     }
 
     private suspend fun inspect(name: String, sha: String, kernel: String): DriverInfo {
-        if (FileType.of(name) == FileType.OTHER) return DriverInfo(purpose = "Berkas lain")
+        if (FileType.of(name) == FileType.OTHER) return DriverInfo(purpose = t("Berkas lain", "Other file"))
         val key = "$name@$sha"
         inspectCache[key]?.let { return it }
         val r = backend.call("inspect", name, pkgFile.absolutePath)
@@ -78,8 +79,8 @@ class DriverRepo(
     private fun deletedFile(name: String, e: StateEntry, live: Set<String>) = DriverFile(
         name = name, type = FileType.of(name), size = e.size, mtime = e.mtime, uid = -1,
         sha256 = e.sha256, status = FileStatus.DELETED,
-        origin = if (e.origin == "app") "Upload app" else "Eksternal", owner = "-",
-        info = DriverInfo(moduleName = e.moduleName, purpose = "Berkas sudah dihapus dari luar"),
+        origin = if (e.origin == "app") t("Upload app", "App upload") else t("Eksternal", "External"), owner = "-",
+        info = DriverInfo(moduleName = e.moduleName, purpose = t("Berkas sudah dihapus dari luar", "File was deleted externally")),
         active = e.moduleName?.let { it in live } ?: false,
         scriptModules = e.scriptModules,
     )
@@ -117,6 +118,9 @@ class DriverRepo(
         else -> -1
     }
 
+    /** Hapus cache hasil inspect (dipakai saat bahasa diganti supaya teks kegunaan ikut berganti). */
+    fun clearCache() = inspectCache.clear()
+
     fun forget(name: String) { state.remove(name); persist() }
 
     fun markUploaded(name: String, sha: String, size: Long) {
@@ -126,7 +130,7 @@ class DriverRepo(
     }
 
     fun persist() {
-        runCatching { state.save() }.onFailure { log.failed(ErrStage.STATE_SYNC, "simpan state.json: ${it.message}") }
+        runCatching { state.save() }.onFailure { log.failed(ErrStage.STATE_SYNC, t("simpan state.json: ${it.message}", "save state.json: ${it.message}")) }
     }
 
     companion object {

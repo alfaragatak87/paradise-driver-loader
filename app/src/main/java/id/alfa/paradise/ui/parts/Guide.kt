@@ -1,6 +1,7 @@
 // Panduan singkat 3 langkah (bisa ditutup) dan baris filter chip untuk daftar driver.
 package id.alfa.paradise.ui.parts
 
+import id.alfa.paradise.ui.t
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -22,10 +23,19 @@ import androidx.compose.ui.unit.dp
 import id.alfa.paradise.driver.DriverFile
 import id.alfa.paradise.driver.FileType
 
-private val STEPS = listOf(
-    "Pasang: tekan Upload & Pasang Driver untuk menyimpan .ko/.sh ke HP (atau taruh di /data/local/tmp). Driver belum jalan.",
-    "Mulai: tekan Mulai di kartunya untuk menjalankan. Hentikan untuk mematikan, berkas tetap ada. Ketuk kartu untuk info lengkap.",
-    "Cek hasil di log: hijau [SUCCESS] = benar-benar aktif, merah [FAILED] = gagal + lokasi errornya.",
+private val STEPS get() = listOf(
+    t(
+        "Pasang: tekan Upload & Pasang Driver untuk menyimpan .ko/.sh ke HP (atau taruh di /data/local/tmp). Driver belum jalan.",
+        "Install: tap Upload & Install Driver to save a .ko/.sh to the phone (or put it in /data/local/tmp). The driver is not running yet.",
+    ),
+    t(
+        "Mulai: tekan Mulai di kartunya untuk menjalankan. Berhenti untuk mematikan, berkas tetap ada. Ketuk kartu untuk info lengkap.",
+        "Run: tap Run on its card to start it. Stop turns it off, the file stays. Tap a card for full info.",
+    ),
+    t(
+        "Cek hasil di log: hijau [SUCCESS] = benar-benar aktif, merah [FAILED] = gagal + lokasi errornya.",
+        "Check the log: green [SUCCESS] = really running, red [FAILED] = failed + where it failed.",
+    ),
 )
 
 @Composable
@@ -36,8 +46,8 @@ fun GuideCard(onDismiss: () -> Unit) {
     ) {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Cara pakai", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                TextButton(onClick = onDismiss) { Text("Mengerti") }
+                Text(t("Cara pakai", "How to use"), fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                TextButton(onClick = onDismiss) { Text(t("Mengerti", "Got it")) }
             }
             STEPS.forEachIndexed { i, s ->
                 Row(Modifier.padding(top = 6.dp)) {
@@ -49,11 +59,14 @@ fun GuideCard(onDismiss: () -> Unit) {
     }
 }
 
-enum class DriverFilter(val label: String, val keep: (DriverFile) -> Boolean) {
-    ALL("Semua", { true }),
-    ACTIVE("Aktif", { it.active }),
-    KO("Driver .ko", { it.type == FileType.KO }),
-    SH("Skrip .sh", { it.type == FileType.SH }),
+enum class DriverFilter(private val id: String, private val en: String, val keep: (DriverFile) -> Boolean) {
+    ALL("Semua", "All", { true }),
+    ACTIVE("Berjalan", "Running", { it.active }),
+    KO("Driver .ko", ".ko drivers", { it.type == FileType.KO }),
+    SH("Skrip .sh", ".sh scripts", { it.type == FileType.SH }),
+    ;
+
+    val label: String get() = t(id, en)
 }
 
 @Composable

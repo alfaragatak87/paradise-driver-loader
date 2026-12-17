@@ -7,6 +7,7 @@ import android.net.Uri
 import android.content.Context
 import android.content.Intent
 import id.alfa.paradise.ScriptService
+import androidx.compose.foundation.lazy.LazyListState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -46,10 +47,15 @@ class Engine(private val app: Application) {
     private val mutex = Mutex()
     private val prefs = app.getSharedPreferences("ui", Context.MODE_PRIVATE)
 
+    /** Posisi scroll tiap tab, disimpan di sini supaya tetap sama saat app dibuka lagi. */
+    val homeList = LazyListState()
+    val systemList = LazyListState()
+
     private val _ui = MutableStateFlow(UiState())
     val ui: StateFlow<UiState> = _ui
 
     init {
+        I18n.lang = runCatching { Lang.valueOf(prefs.getString(KEY_LANG, null)!!) }.getOrDefault(Lang.ID)
         _ui.update {
             it.copy(
                 showGuide = !prefs.getBoolean(KEY_GUIDE_DONE, false),
@@ -58,7 +64,7 @@ class Engine(private val app: Application) {
             )
         }
         watchScripts()
-        runCatching { state.load() }.onFailure { log.failed(ErrStage.STATE_SYNC, "state.json rusak: ${it.message}") }
+        runCatching { state.load() }.onFailure { log.failed(ErrStage.STATE_SYNC, t("state.json rusak: ${it.message}", "state.json corrupt: ${it.message}")) }
         checkRoot()
     }
 
@@ -93,7 +99,20 @@ class Engine(private val app: Application) {
         _ui.update { it.copy(sys = sys) }
         log.info("root: ${sys.rootType} ${sys.rootVersion} · kernel ${sys.kernel}")
         refresh()
-        log.info("Modul paradise: ${_ui.value.paradise}")
+        log.info(t("Modul paradise: ${_ui.value.paradise}", "paradise module: ${_ui.value.paradise}"))
+    }
+
+    /**
+     * Geser ke bawah untuk refresh. Tidak lewat antrean supaya tetap bisa dipakai
+     * walau ada skrip yang sedang menunggu jawaban.
+     */
+    fun pullRefresh() {
+        if (_ui.value.root != RootStatus.GRANTED) { checkRoot(); return }
+        if (_ui.value.refreshing) return
+        scope.launch {
+            _ui.update { it.copy(refreshing = true) }
+            try { refresh(verbose = true) } finally { _ui.update { it.copy(refreshing = false) } }
+        }
     }
 
     fun sync() = task { if (_ui.value.root == RootStatus.GRANTED) refresh(verbose = true) }
@@ -102,10 +121,19 @@ class Engine(private val app: Application) {
         val mods = repo.modules()
         val files = repo.scan(_ui.value.showAll, _ui.value.sys.kernel, mods)
         _ui.update { it.copy(modules = mods, files = files) }
-        if (verbose) log.info("sync: ${files.size} berkas, ${files.count { it.active }} driver aktif, ${mods.size} modul kernel")
+        if (verbose) log.info(t("sync: ${files.size} berkas, ${files.count { it.active }} driver aktif, ${mods.size} modul kernel", "sync: ${files.size} files, ${files.count { it.active }} drivers running, ${mods.size} kernel modules"))
     }
 
     fun setFilter(f: DriverFilter) { prefs.edit().putString(KEY_FILTER, f.name).apply(); _ui.update { it.copy(filter = f) } }
+    /** Ganti bahasa: disimpan, lalu scan ulang supaya teks hasil inspect ikut berganti. */
+    fun setLang(l: Lang) {
+        if (I18n.lang == l) return
+        I18n.lang = l
+        prefs.edit().putString(KEY_LANG, l.name).apply()
+        repo.clearCache()
+        sync()
+    }
+
     fun setTab(t: Int) { prefs.edit().putInt(KEY_TAB, t).apply(); _ui.update { it.copy(tab = t) } }
     fun setModuleQuery(q: String) = _ui.update { it.copy(moduleQuery = q) }
 
@@ -146,15 +174,15 @@ class Engine(private val app: Application) {
     }
 
     fun upload(uri: Uri) = task {
-        if (_ui.value.root != RootStatus.GRANTED) { log.failed(ErrStage.ROOT_SU, "upload butuh izin root"); return@task }
+        if (_ui.value.root != RootStatus.GRANTED) { log.failed(ErrStage.ROOT_SU, t("upload butuh izin root", "upload needs root permission")); return@task }
         val cache = uploader.copyToCache(uri) ?: return@task
         log.info("upload: ${cache.name} (${cache.length()} byte)")
         refresh()
         val conflict = uploader.detect(cache, _ui.value.files, _ui.value.modules)
         if (conflict != null) {
-            val why = if (conflict.kind == ConflictKind.NAME_EXISTS) "nama ${conflict.newName} sudah ada"
-            else "modul '${conflict.activeModule}' sudah aktif"
-            log.failed(ErrStage.COLLISION, "$why, pilih tindakan di banner")
+            val why = if (conflict.kind == ConflictKind.NAME_EXISTS) t("nama ${conflict.newName} sudah ada", "name ${conflict.newName} already exists")
+            else t("modul '${conflict.activeModule}' sudah aktif", "module '${conflict.activeModule}' is already running")
+            log.failed(ErrStage.COLLISION, t("$why, pilih tindakan di banner", "$why, choose an action in the banner"))
             _ui.update { it.copy(conflict = conflict) }
             return@task
         }
@@ -169,7 +197,7 @@ class Engine(private val app: Application) {
         if (!uploader.put(cache)) return
         refresh()
         if (!start) {
-            log.info("${cache.name} terpasang, belum jalan. Tekan Mulai di kartunya.")
+            log.info(t("${cache.name} terpasang, belum jalan. Tekan Mulai di kartunya.", "${cache.name} installed, not running yet. Tap Run on its card."))
             return
         }
         val f = file(cache.name) ?: return
@@ -184,7 +212,7 @@ class Engine(private val app: Application) {
         _ui.update { it.copy(conflict = null) }
         val cache = File(c.cachePath)
         when (action) {
-            ConflictAction.CANCEL -> { uploader.discard(c); log.info("pasang ${c.newName} dibatalkan") }
+            ConflictAction.CANCEL -> { uploader.discard(c); log.info(t("pasang ${c.newName} dibatalkan", "install of ${c.newName} cancelled")) }
             ConflictAction.REPLACE -> if (releaseOld(c)) putFile(cache, start = c.activeModule != null) else uploader.discard(c)
             ConflictAction.DELETE_OLD -> deleteOld(c, cache)
         }
@@ -196,7 +224,7 @@ class Engine(private val app: Application) {
         val m = c.activeModule ?: return true
         val users = _ui.value.modules.firstOrNull { it.name == m }?.usedBy.orEmpty()
         if (users.isNotEmpty()) {
-            log.failed(ErrStage.COLLISION, "$m masih dipakai ${users.joinToString()}, hentikan dulu secara berurutan")
+            log.failed(ErrStage.COLLISION, t("$m masih dipakai ${users.joinToString()}, hentikan dulu secara berurutan", "$m is still used by ${users.joinToString()}, stop them in order first"))
             return false
         }
         return installer.unloadOne(m)
@@ -207,18 +235,18 @@ class Engine(private val app: Application) {
         val old = c.oldFile?.let(::file)
         if (old != null) installer.delete(old, _ui.value.files, _ui.value.modules)
         refresh()
-        if (uploader.put(cache)) log.info("${c.newName} terpasang, belum jalan. Tekan Mulai di kartunya.")
+        if (uploader.put(cache)) log.info(t("${c.newName} terpasang, belum jalan. Tekan Mulai di kartunya.", "${c.newName} installed, not running yet. Tap Run on its card."))
     }
 
     /** Kirim jawaban ke skrip yang sedang jalan (tidak lewat antrean, karena skrip itu sendiri sedang memegang antrean). */
     fun sendInput(text: String) = scope.launch {
         log.cmd("> " + text.ifEmpty { "(Enter)" })
         log.partial("")
-        if (!runner.send(text)) log.warn("skrip sudah selesai, jawaban tidak terkirim")
+        if (!runner.send(text)) log.warn(t("skrip sudah selesai, jawaban tidak terkirim", "script already finished, answer not sent"))
     }
 
     fun stopScript() = scope.launch {
-        log.warn("menghentikan skrip…")
+        log.warn(t("menghentikan skrip…", "stopping script…"))
         runner.stop()
     }
 
@@ -246,5 +274,6 @@ class Engine(private val app: Application) {
         private const val KEY_GUIDE_DONE = "guide_done"
         private const val KEY_TAB = "tab"
         private const val KEY_FILTER = "filter"
+        private const val KEY_LANG = "lang"
     }
 }

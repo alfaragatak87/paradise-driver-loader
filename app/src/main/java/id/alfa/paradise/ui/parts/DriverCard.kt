@@ -1,6 +1,7 @@
 // Kartu driver: ikon jenis, nama, badge status, satu baris ringkasan, satu tombol Mulai/Hentikan. Ketuk kartu untuk detail.
 package id.alfa.paradise.ui.parts
 
+import id.alfa.paradise.ui.t
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -15,7 +16,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material.icons.Icons
@@ -40,6 +40,8 @@ import id.alfa.paradise.ui.theme.Bolt
 import id.alfa.paradise.ui.theme.Cmd
 import id.alfa.paradise.ui.theme.Muted
 import id.alfa.paradise.ui.theme.Ok
+import id.alfa.paradise.ui.theme.RunGreen
+import id.alfa.paradise.ui.theme.StopRed
 import id.alfa.paradise.ui.theme.Warn
 
 fun statusColor(s: FileStatus) = when (s) {
@@ -51,10 +53,10 @@ fun statusColor(s: FileStatus) = when (s) {
 
 /** Penjelasan status dalam bahasa sehari-hari (dipakai di Bottom Sheet). */
 fun statusHint(s: FileStatus) = when (s) {
-    FileStatus.NEW -> "Berkas baru, belum pernah dibuka atau dipasang lewat app."
-    FileStatus.CHANGED -> "Isi berkas berubah sejak terakhir dicek (mis. ditimpa lewat MT Manager)."
-    FileStatus.SAME -> "Sama seperti terakhir dicek."
-    FileStatus.DELETED -> "Berkas sudah dihapus dari /data/local/tmp. Tekan Lupakan untuk membersihkan."
+    FileStatus.NEW -> t("Berkas baru, belum pernah dibuka atau dipasang lewat app.", "New file, never opened or run in the app.")
+    FileStatus.CHANGED -> t("Isi berkas berubah sejak terakhir dicek (mis. ditimpa lewat MT Manager).", "File content changed since last check (e.g. overwritten via MT Manager).")
+    FileStatus.SAME -> t("Sama seperti terakhir dicek.", "Same as last check.")
+    FileStatus.DELETED -> t("Berkas sudah dihapus dari /data/local/tmp. Tekan Lupakan untuk membersihkan.", "File was deleted from /data/local/tmp. Tap Forget to clean up.")
 }
 
 fun typeIcon(t: FileType) = when (t) {
@@ -85,8 +87,8 @@ fun DriverCard(f: DriverFile, work: Work, onOpen: () -> Unit, onToggle: () -> Un
                 Text(f.name, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 3.dp)) {
                     val (badge, color) = when {
-                        f.active -> "AKTIF" to Ok
-                        f.lastRun != 0L -> "DIJALANKAN" to Ok
+                        f.active -> t("BERJALAN", "RUNNING") to Ok
+                        f.lastRun != 0L -> t("DIJALANKAN", "RAN") to Ok
                         else -> f.status.label to statusColor(f.status)
                     }
                     SmallBadge(badge, color)
@@ -104,12 +106,12 @@ fun DriverCard(f: DriverFile, work: Work, onOpen: () -> Unit, onToggle: () -> Un
 }
 
 private fun summaryLine(f: DriverFile): String {
-    val warn = if (f.info.vermagicMatch == VermagicMatch.MISMATCH) "⚠ kernel beda · " else ""
+    val warn = if (f.info.vermagicMatch == VermagicMatch.MISMATCH) t("⚠ kernel beda · ", "⚠ different kernel · ") else ""
     val ready = when {
         f.active || f.status == FileStatus.DELETED || f.type == FileType.OTHER -> ""
-        f.lastRun > 0 -> "jalan ${HOUR.format(java.util.Date(f.lastRun * 1000))} · "
-        f.lastRun == -1L -> "sudah dijalankan · "
-        else -> "siap dimulai · "
+        f.lastRun > 0 -> t("jalan ${HOUR.format(java.util.Date(f.lastRun * 1000))} · ", "ran ${HOUR.format(java.util.Date(f.lastRun * 1000))} · ")
+        f.lastRun == -1L -> t("sudah dijalankan · ", "already run · ")
+        else -> t("siap dimulai · ", "ready to run · ")
     }
     return warn + ready + f.summary
 }
@@ -134,27 +136,34 @@ fun ActionButton(f: DriverFile, work: Work, onToggle: () -> Unit, onStop: () -> 
     val pad = ButtonDefaults.ButtonWithIconContentPadding
     when {
         // Skrip yang sedang jalan bisa langsung dihentikan dari kartunya.
-        work == Work.RUNNING && f.type == FileType.SH -> FilledTonalButton(onClick = onStop, contentPadding = pad, modifier = modifier) {
+        work == Work.RUNNING && f.type == FileType.SH -> Button(onClick = onStop, colors = STOP_COLORS(), contentPadding = pad, modifier = modifier) {
             Icon(painterResource(R.drawable.ic_stop), contentDescription = null, modifier = Modifier.size(16.dp))
-            Text(" Hentikan")
+            Text(t(" Berhenti", " Stop"))
         }
         work == Work.RUNNING -> OutlinedButton(onClick = {}, enabled = false, contentPadding = pad, modifier = modifier) {
             CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
-            Text(" Proses…")
+            Text(t(" Proses…", " Working…"))
         }
         work == Work.QUEUED -> OutlinedButton(onClick = {}, enabled = false, contentPadding = pad, modifier = modifier) {
-            Text("Antre…")
+            Text(t("Antre…", "Queued…"))
         }
-        f.active -> FilledTonalButton(onClick = onToggle, contentPadding = pad, modifier = modifier) {
+        f.active -> Button(onClick = onToggle, colors = STOP_COLORS(), contentPadding = pad, modifier = modifier) {
             Icon(painterResource(R.drawable.ic_stop), contentDescription = null, modifier = Modifier.size(16.dp))
-            Text(" Hentikan")
+            Text(t(" Berhenti", " Stop"))
         }
-        else -> Button(onClick = onToggle, contentPadding = pad, modifier = modifier) {
+        else -> Button(onClick = onToggle, colors = RUN_COLORS(), contentPadding = pad, modifier = modifier) {
             Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
-            Text(if (f.lastRun != 0L) " Lagi" else " Mulai")
+            Text(if (f.lastRun != 0L) t(" Lagi", " Rerun") else t(" Mulai", " Run"))
         }
     }
 }
+
+/** Warna tombol: Mulai/Run hijau, Berhenti/Stop merah. */
+@Composable
+private fun RUN_COLORS() = ButtonDefaults.buttonColors(containerColor = RunGreen, contentColor = Color.Black)
+
+@Composable
+private fun STOP_COLORS() = ButtonDefaults.buttonColors(containerColor = StopRed, contentColor = Color.White)
 
 /** Keadaan proses satu kartu: tidak sedang apa-apa, antre, atau sedang dikerjakan. */
 enum class Work { IDLE, QUEUED, RUNNING }

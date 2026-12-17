@@ -5,11 +5,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Card
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
@@ -32,40 +35,43 @@ import id.alfa.paradise.ui.theme.Cmd
 import id.alfa.paradise.ui.theme.Ok
 import id.alfa.paradise.ui.theme.Muted
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SystemScreen(vm: Engine, contentPadding: PaddingValues) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val s = ui.sys
     val query = ui.moduleQuery
     val mods = ui.modules.filter { query.isBlank() || it.name.contains(query.trim(), ignoreCase = true) }
+    PullToRefreshBox(ui.refreshing, vm::pullRefresh, Modifier.padding(contentPadding)) {
     LazyColumn(
+        state = vm.systemList,
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
-        modifier = Modifier.padding(contentPadding),
+        modifier = Modifier.fillMaxSize(),
     ) {
-        item { Text("Sistem", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold) }
+        item { Text(t("Sistem", "System"), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold) }
         item {
             InfoCard("Root", R.drawable.ic_bolt, Ok, listOf(
-                "Status su" to ui.root.label,
-                "Jenis root" to s.rootType,
-                "Versi" to s.rootVersion,
+                t("Status su", "su status") to ui.root.label,
+                t("Jenis root", "Root type") to s.rootType,
+                t("Versi", "Version") to s.rootVersion,
                 "SELinux" to s.selinux,
             ))
         }
         item {
             InfoCard("Kernel", R.drawable.ic_chip, Bolt, listOf(
                 "uname -r" to s.kernel,
-                "Modul paradise" to ui.paradise,
+                t("Modul paradise", "paradise module") to ui.paradise,
                 "/proc/version" to s.procVersion,
             ))
         }
-        item { InfoCard("Android", R.drawable.ic_terminal, Cmd, listOf("Versi" to "${s.android} (SDK ${s.sdk})", "Perangkat" to s.device, "Build" to s.rom)) }
+        item { InfoCard("Android", R.drawable.ic_terminal, Cmd, listOf(t("Versi", "Version") to "${s.android} (SDK ${s.sdk})", t("Perangkat", "Device") to s.device, "Build" to s.rom)) }
         item {
             Card(Modifier.fillMaxWidth()) {
                 Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("Tampilkan semua berkas", fontWeight = FontWeight.SemiBold)
-                        Text("Bawaan: hanya .ko dan .sh di /data/local/tmp", color = Muted, fontSize = 12.sp)
+                        Text(t("Tampilkan semua berkas", "Show all files"), fontWeight = FontWeight.SemiBold)
+                        Text(t("Bawaan: hanya .ko dan .sh di /data/local/tmp", "Default: only .ko and .sh in /data/local/tmp"), color = Muted, fontSize = 12.sp)
                     }
                     Switch(checked = ui.showAll, onCheckedChange = vm::setShowAll, enabled = !ui.busy)
                 }
@@ -77,10 +83,11 @@ fun SystemScreen(vm: Engine, contentPadding: PaddingValues) {
         item {
             OutlinedTextField(
                 value = query, onValueChange = vm::setModuleQuery, singleLine = true,
-                label = { Text("Cari modul") }, modifier = Modifier.fillMaxWidth(),
+                label = { Text(t("Cari modul", "Search modules")) }, modifier = Modifier.fillMaxWidth(),
             )
         }
         items(mods, key = { it.name }) { ModuleRow(it) }
+    }
     }
 }
 
@@ -106,12 +113,12 @@ private fun ModuleRow(m: KMod) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(m.name, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
             if (m.usedBy.isNotEmpty()) {
-                Text("  dipakai ${m.usedBy.size}", color = Bolt, fontSize = 11.sp)
+                Text(t("  dipakai ${m.usedBy.size}", "  used by ${m.usedBy.size}"), color = Bolt, fontSize = 11.sp)
             }
         }
         val used = if (m.usedBy.isEmpty()) "-" else m.usedBy.joinToString()
         Text(
-            "${m.size / 1024} KB · ref ${m.refcnt} · ${m.state} · dipakai: $used",
+            t("${m.size / 1024} KB · ref ${m.refcnt} · ${m.state} · dipakai: $used", "${m.size / 1024} KB · ref ${m.refcnt} · ${m.state} · used by: $used"),
             fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = Muted,
         )
     }

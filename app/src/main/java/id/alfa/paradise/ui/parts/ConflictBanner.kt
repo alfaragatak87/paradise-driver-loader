@@ -1,6 +1,7 @@
 // Banner konflik upload (hanya tampil saat ada konflik): Ganti/Timpa, Hapus File Lama, Batal Pasang.
 package id.alfa.paradise.ui.parts
 
+import id.alfa.paradise.ui.t
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -39,17 +40,17 @@ fun ConflictBanner(c: Conflict, enabled: Boolean, onAction: (ConflictAction) -> 
         Column(Modifier.padding(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Filled.Warning, contentDescription = null)
-                Text("  Berkas nabrak", fontWeight = FontWeight.Bold)
+                Text(t("  Berkas nabrak", "  File conflict"), fontWeight = FontWeight.Bold)
             }
             val detail = when (c.kind) {
-                ConflictKind.NAME_EXISTS -> "${c.newName} sudah ada di /data/local/tmp" +
-                    (c.activeModule?.let { " dan modul '$it' sedang aktif" } ?: "")
-                ConflictKind.MODULE_ACTIVE -> "Modul '${c.activeModule}' sudah aktif" +
-                    (c.oldFile?.let { " (dari $it)" } ?: " (modul sistem/vendor)")
+                ConflictKind.NAME_EXISTS -> t("${c.newName} sudah ada di /data/local/tmp", "${c.newName} already exists in /data/local/tmp") +
+                    (c.activeModule?.let { t(" dan modul '$it' sedang aktif", " and module '$it' is running") } ?: "")
+                ConflictKind.MODULE_ACTIVE -> t("Modul '${c.activeModule}' sudah aktif", "Module '${c.activeModule}' is already running") +
+                    (c.oldFile?.let { t(" (dari $it)", " (from $it)") } ?: t(" (modul sistem/vendor)", " (system/vendor module)"))
             }
             Text(detail, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = 6.dp))
             Text(
-                "Ganti/Timpa: hentikan yang lama, timpa dengan yang baru (jalan lagi bila tadinya aktif). Hapus File Lama: hapus yang lama, simpan yang baru tanpa dijalankan.",
+                t("Ganti/Timpa: hentikan yang lama, timpa dengan yang baru (jalan lagi bila tadinya aktif). Hapus File Lama: hapus yang lama, simpan yang baru tanpa dijalankan.", "Replace: stop the old one and overwrite it with the new one (restarted if it was running). Delete Old File: delete the old one, save the new one without running it."),
                 style = MaterialTheme.typography.bodySmall,
             )
             FlowRow(
@@ -59,10 +60,10 @@ fun ConflictBanner(c: Conflict, enabled: Boolean, onAction: (ConflictAction) -> 
                 Button(
                     onClick = { onAction(ConflictAction.REPLACE) }, enabled = enabled,
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-                ) { Text("Ganti / Timpa") }
-                OutlinedButton(onClick = { onAction(ConflictAction.DELETE_OLD) }, enabled = enabled) { Text("Hapus File Lama") }
+                ) { Text(t("Ganti / Timpa", "Replace")) }
+                OutlinedButton(onClick = { onAction(ConflictAction.DELETE_OLD) }, enabled = enabled) { Text(t("Hapus File Lama", "Delete Old File")) }
                 TextButton(onClick = { onAction(ConflictAction.CANCEL) }, enabled = enabled) {
-                    Text("Batal Pasang", color = MaterialTheme.colorScheme.onErrorContainer)
+                    Text(t("Batal Pasang", "Cancel Install"), color = MaterialTheme.colorScheme.onErrorContainer)
                 }
             }
         }

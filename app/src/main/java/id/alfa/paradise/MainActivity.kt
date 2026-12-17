@@ -1,6 +1,7 @@
 // Activity tunggal: tema Material You gelap + 2 tab bawah (Beranda, Sistem) + snackbar hasil. State diambil dari Engine milik proses.
 package id.alfa.paradise
 
+import id.alfa.paradise.ui.t
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Bundle
@@ -49,7 +50,7 @@ class MainActivity : ComponentActivity() {
                 val snack = remember { SnackbarHostState() }
                 LaunchedEffect(Unit) {
                     vm.log.results.collectLatest { r ->
-                        val mark = if (r.level == Level.SUCCESS) "✓ Berhasil" else "✗ Gagal"
+                        val mark = if (r.level == Level.SUCCESS) t("✓ Berhasil", "✓ Success") else t("✗ Gagal", "✗ Failed")
                         snack.showSnackbar("$mark: ${r.text.take(SNACK_MAX)}")
                     }
                 }
@@ -59,11 +60,11 @@ class MainActivity : ComponentActivity() {
                         NavigationBar {
                             NavigationBarItem(
                                 selected = ui.tab == 0, onClick = { vm.setTab(0) },
-                                icon = { Icon(Icons.Filled.Home, null) }, label = { Text("Beranda") },
+                                icon = { Icon(Icons.Filled.Home, null) }, label = { Text(t("Beranda", "Home")) },
                             )
                             NavigationBarItem(
                                 selected = ui.tab == 1, onClick = { vm.setTab(1) },
-                                icon = { Icon(Icons.Filled.Build, null) }, label = { Text("Sistem") },
+                                icon = { Icon(Icons.Filled.Build, null) }, label = { Text(t("Sistem", "System")) },
                             )
                         }
                     },

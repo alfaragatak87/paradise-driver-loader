@@ -1,6 +1,7 @@
 // Bottom Sheet detail driver: ringkasan mudah dibaca, detail teknis hasil auto-inspector, tombol Mulai/Hentikan, Hapus (dengan konfirmasi), Lupakan.
 package id.alfa.paradise.ui.parts
 
+import id.alfa.paradise.ui.t
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -64,22 +65,23 @@ fun DriverSheet(
             Summary(f)
             Actions(f, work, onToggle, { confirm = true }, onForget, onStop)
             Text(toggleHint(f), style = MaterialTheme.typography.bodySmall, color = Muted, modifier = Modifier.padding(top = 8.dp))
-            Text("Detail teknis", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 20.dp, bottom = 4.dp))
+            Text(t("Detail teknis", "Technical details"), fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 20.dp, bottom = 4.dp))
             SelectionContainer { Column { Details(f) } }
         }
     }
     if (confirm) {
         AlertDialog(
             onDismissRequest = { confirm = false },
-            title = { Text("Hapus ${f.name}?") },
+            title = { Text(t("Hapus ${f.name}?", "Delete ${f.name}?")) },
             text = {
                 Text(
-                    "Berkas dihapus permanen dari /data/local/tmp" +
-                        (if (f.active) " dan drivernya dihentikan dulu." else ".") + " Tidak bisa dibatalkan.",
+                    t("Berkas dihapus permanen dari /data/local/tmp", "The file is permanently deleted from /data/local/tmp") +
+                        (if (f.active) t(" dan drivernya dihentikan dulu.", " and the driver is stopped first.") else ".") +
+                        t(" Tidak bisa dibatalkan.", " This cannot be undone."),
                 )
             },
-            confirmButton = { TextButton(onClick = { confirm = false; onDelete() }) { Text("Hapus", color = Bad) } },
-            dismissButton = { TextButton(onClick = { confirm = false }) { Text("Batal") } },
+            confirmButton = { TextButton(onClick = { confirm = false; onDelete() }) { Text(t("Hapus", "Delete"), color = Bad) } },
+            dismissButton = { TextButton(onClick = { confirm = false }) { Text(t("Batal", "Cancel")) } },
         )
     }
 }
@@ -92,29 +94,33 @@ private fun Summary(f: DriverFile) {
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
     ) {
         Column(Modifier.padding(14.dp)) {
-            Line(if (f.active) "● Sedang aktif" else "○ Tidak aktif", if (f.active) Ok else Muted)
+            Line(if (f.active) t("● Sedang aktif", "● Running") else t("○ Tidak aktif", "○ Not running"), if (f.active) Ok else Muted)
             Line("${f.status.label}: ${statusHint(f.status)}", statusColor(f.status))
             if ((f.type == FileType.KO || f.info.embeddedModule != null) && f.status != FileStatus.DELETED) {
                 val (t, c) = when (f.info.vermagicMatch) {
-                    VermagicMatch.EXACT -> "✓ Dibuat untuk kernel ini" to Ok
-                    VermagicMatch.COMPATIBLE -> "✓ Kemungkinan cocok (versi beda, flag sama)" to Ok
-                    VermagicMatch.MISMATCH -> "✗ Dibuat untuk kernel lain, kemungkinan ditolak" to Bad
-                    VermagicMatch.UNKNOWN -> "? Tidak ada info kernel di berkas" to Warn
+                    VermagicMatch.EXACT -> t("✓ Dibuat untuk kernel ini", "✓ Built for this kernel") to Ok
+                    VermagicMatch.COMPATIBLE -> t("✓ Kemungkinan cocok (versi beda, flag sama)", "✓ Probably compatible (different version, same flags)") to Ok
+                    VermagicMatch.MISMATCH -> t("✗ Dibuat untuk kernel lain, kemungkinan ditolak", "✗ Built for another kernel, likely rejected") to Bad
+                    VermagicMatch.UNKNOWN -> t("? Tidak ada info kernel di berkas", "? No kernel info in the file") to Warn
                 }
                 Line(t, c)
             }
-            if (f.info.embedsKo) Line("Skrip ini memuat modul kernel (.ko) saat dijalankan", Warn)
+            if (f.info.embedsKo) Line(t("Skrip ini memuat modul kernel (.ko) saat dijalankan", "This script loads a kernel module (.ko) when run"), Warn)
             if (f.lastRun != 0L && !f.active) {
-                Line("✓ Sudah dijalankan (exit code 0). Skrip tidak punya status 'aktif' sendiri.", Ok)
+                Line(t("✓ Sudah dijalankan (exit code 0). Skrip tidak punya status 'aktif' sendiri.", "✓ Already run (exit code 0). Scripts have no 'running' state of their own."), Ok)
                 if (f.info.embedsKo && f.scriptModules.isEmpty()) {
                     Line(
-                        "Modul yang dimuat skrip ini tidak terlihat di /proc/modules (bisa jadi disembunyikan), " +
-                            "jadi app tidak bisa memastikan masih jalan atau menghentikannya. Restart HP untuk mematikannya.",
+                        t(
+                            "Modul yang dimuat skrip ini tidak terlihat di /proc/modules (bisa jadi disembunyikan), " +
+                                "jadi app tidak bisa memastikan masih jalan atau menghentikannya. Restart HP untuk mematikannya.",
+                            "The module loaded by this script is not visible in /proc/modules (it may be hidden), " +
+                                "so the app cannot confirm it is running or stop it. Restart the phone to turn it off.",
+                        ),
                         Warn,
                     )
                 }
             }
-            Line("Asal: ${f.origin}", Muted)
+            Line(t("Asal: ${f.origin}", "Origin: ${f.origin}"), Muted)
         }
     }
 }
@@ -126,25 +132,25 @@ private fun Line(text: String, color: androidx.compose.ui.graphics.Color) =
 @Composable
 private fun Details(f: DriverFile) {
     val i = f.info
-    Field("Deskripsi", i.description)
+    Field(t("Deskripsi", "Description"), i.description)
     Field("Author", i.author)
     if (f.type == FileType.KO) {
-        Field("Nama modul", i.moduleName.orEmpty())
+        Field(t("Nama modul", "Module name"), i.moduleName.orEmpty())
         Field("Depends", i.depends.joinToString())
         Field("Vermagic", i.vermagic)
-        Field("Lisensi", i.license)
-        Field("Ekspor simbol", i.exports.take(EXPORT_PREVIEW).joinToString() + more(i.exports.size))
+        Field(t("Lisensi", "License"), i.license)
+        Field(t("Ekspor simbol", "Exported symbols"), i.exports.take(EXPORT_PREVIEW).joinToString() + more(i.exports.size))
     }
     if (f.type == FileType.SH) {
-        Field("Modul tertanam", i.embeddedModule?.let { "$it · vermagic ${i.embeddedVermagic}" }.orEmpty())
+        Field(t("Modul tertanam", "Embedded module"), i.embeddedModule?.let { "$it · vermagic ${i.embeddedVermagic}" }.orEmpty())
         Field("Path target", i.targets.joinToString("\n"))
-        Field("Jumlah baris", i.lines.takeIf { it > 0 }?.toString().orEmpty())
-        Field("Modul dari skrip", f.scriptModules.joinToString())
+        Field(t("Jumlah baris", "Line count"), i.lines.takeIf { it > 0 }?.toString().orEmpty())
+        Field(t("Modul dari skrip", "Modules from script"), f.scriptModules.joinToString())
     }
-    Field("Pemilik (uid)", if (f.uid >= 0) "${f.owner} (${f.uid})" else "-")
-    Field("Jejak paket", i.pkgHints.joinToString())
-    Field("Ukuran", "${f.size} byte")
-    Field("Diubah", if (f.mtime > 0) DATE.format(Date(f.mtime * 1000)) else "-")
+    Field(t("Pemilik (uid)", "Owner (uid)"), if (f.uid >= 0) "${f.owner} (${f.uid})" else "-")
+    Field(t("Jejak paket", "Package traces"), i.pkgHints.joinToString())
+    Field(t("Ukuran", "Size"), "${f.size} byte")
+    Field(t("Diubah", "Modified"), if (f.mtime > 0) DATE.format(Date(f.mtime * 1000)) else "-")
     Field("SHA-256", f.sha256, mono = true)
 }
 
@@ -154,9 +160,9 @@ private fun Actions(f: DriverFile, work: Work, onToggle: () -> Unit, onDelete: (
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
         ActionButton(f, work, onToggle, onStop, Modifier.weight(1f))
         if (f.status == FileStatus.DELETED) {
-            OutlinedButton(onClick = onForget, enabled = idle, modifier = Modifier.weight(1f)) { Text("Lupakan") }
+            OutlinedButton(onClick = onForget, enabled = idle, modifier = Modifier.weight(1f)) { Text(t("Lupakan", "Forget")) }
         } else {
-            OutlinedButton(onClick = onDelete, enabled = idle, modifier = Modifier.weight(1f)) { Text("Hapus", color = Bad) }
+            OutlinedButton(onClick = onDelete, enabled = idle, modifier = Modifier.weight(1f)) { Text(t("Hapus", "Delete"), color = Bad) }
         }
     }
 }
@@ -172,15 +178,15 @@ private fun Field(label: String, value: String, mono: Boolean = false) {
 
 /** Menjelaskan beda Pasang (berkas siap), Mulai/Hentikan (jalan/mati), dan Hapus (buang berkas). */
 private fun toggleHint(f: DriverFile): String = when {
-    f.status == FileStatus.DELETED -> "Berkas sudah tidak ada di HP. Lupakan = hapus dari daftar ini."
-    f.type == FileType.KO -> "Berkas sudah terpasang. Mulai = jalankan driver (insmod). Hentikan = matikan (rmmod), berkas tetap ada. Hapus = buang berkas."
+    f.status == FileStatus.DELETED -> t("Berkas sudah tidak ada di HP. Lupakan = hapus dari daftar ini.", "The file is no longer on the phone. Forget = remove it from this list.")
+    f.type == FileType.KO -> t("Berkas sudah terpasang. Mulai = jalankan driver (insmod). Berhenti = matikan (rmmod), berkas tetap ada. Hapus = buang berkas.", "File is installed. Run = start the driver (insmod). Stop = turn it off (rmmod), the file stays. Delete = remove the file.")
     f.type == FileType.SH && (f.info.embedsKo || f.scriptModules.isNotEmpty()) ->
-        "Berkas sudah terpasang. Mulai = jalankan skrip (memuat modul). Hentikan = matikan modul yang dimuatnya. Hapus = buang berkas."
-    f.type == FileType.SH -> "Berkas sudah terpasang. Mulai = jalankan skrip sekali. Skrip biasa tidak bisa dihentikan. Hapus = buang berkas."
-    else -> "Berkas ini tidak bisa dijalankan."
+        t("Berkas sudah terpasang. Mulai = jalankan skrip (memuat modul). Berhenti = matikan modul yang dimuatnya. Hapus = buang berkas.", "File is installed. Run = start the script (loads modules). Stop = turn off the modules it loaded. Delete = remove the file.")
+    f.type == FileType.SH -> t("Berkas sudah terpasang. Mulai = jalankan skrip sekali. Skrip biasa tidak bisa dihentikan. Hapus = buang berkas.", "File is installed. Run = start the script once. Plain scripts cannot be stopped. Delete = remove the file.")
+    else -> t("Berkas ini tidak bisa dijalankan.", "This file cannot be run.")
 }
 
 private fun more(n: Int) = if (n > EXPORT_PREVIEW) " … (+${n - EXPORT_PREVIEW})" else ""
 
 private const val EXPORT_PREVIEW = 20
-private val DATE = SimpleDateFormat("dd MMM yyyy HH:mm", Locale.forLanguageTag("id"))
+private val DATE = SimpleDateFormat("dd MMM yyyy HH:mm", Locale.US)

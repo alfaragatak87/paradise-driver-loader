@@ -10,6 +10,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
@@ -19,6 +20,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -46,6 +49,7 @@ import id.alfa.paradise.ui.parts.LogBox
 import id.alfa.paradise.ui.parts.Work
 import id.alfa.paradise.ui.theme.Muted
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(vm: Engine, contentPadding: PaddingValues) {
     val ui by vm.ui.collectAsStateWithLifecycle()
@@ -60,12 +64,14 @@ fun HomeScreen(vm: Engine, contentPadding: PaddingValues) {
         uri?.let(vm::upload)
     }
 
+    PullToRefreshBox(ui.refreshing, vm::pullRefresh, Modifier.padding(contentPadding)) {
     LazyColumn(
+        state = vm.homeList,
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = Modifier.padding(contentPadding).imePadding(),
+        modifier = Modifier.fillMaxSize().imePadding(),
     ) {
-        item { Header(ui.root, ui.sys, ui.paradise, ui.activeDrivers, ui.busy, vm::sync) }
+        item { Header(ui.root, ui.sys, ui.paradise, ui.paradiseOn, ui.activeDrivers, ui.busy, vm::sync, vm::setLang) }
         item {
             if (ui.root == RootStatus.GRANTED) {
                 Button(
@@ -73,11 +79,11 @@ fun HomeScreen(vm: Engine, contentPadding: PaddingValues) {
                     modifier = Modifier.fillMaxWidth().height(52.dp),
                 ) {
                     Icon(Icons.Filled.Add, contentDescription = null)
-                    Text("  Upload & Pasang Driver")
+                    Text(t("  Upload & Pasang Driver", "  Upload & Install Driver"))
                 }
             } else {
                 Button(onClick = vm::checkRoot, enabled = !ui.busy, modifier = Modifier.fillMaxWidth().height(52.dp)) {
-                    Text("Cek Ulang / Minta Izin Root")
+                    Text(t("Cek Ulang / Minta Izin Root", "Check Again / Request Root"))
                 }
             }
         }
@@ -88,7 +94,7 @@ fun HomeScreen(vm: Engine, contentPadding: PaddingValues) {
             LogBox(logs, partial, running, actions)
         }
         item {
-            Text("Driver Terpasang", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text(t("Driver Terpasang", "Installed Drivers"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         }
         item { FilterRow(ui.files, filter, vm::setFilter) }
         if (shown.isEmpty()) {
@@ -98,7 +104,7 @@ fun HomeScreen(vm: Engine, contentPadding: PaddingValues) {
             DriverCard(f, workOf(ui, f.name), onOpen = { vm.openSheet(f.name) }, onToggle = { vm.toggle(f.name) }, onStop = vm::stopScript)
         }
     }
-
+    }
     ui.sheet?.let { name -> ui.files.firstOrNull { it.name == name } }?.let { f ->
         DriverSheet(
             f, workOf(ui, f.name),
@@ -119,9 +125,9 @@ private fun ChainDialog(offer: ChainOffer, onAccept: () -> Unit, onDismiss: () -
         title = { Text(offer.title) },
         text = { Text(offer.message + "\n\n" + offer.steps.mapIndexed { i, s -> "${i + 1}. $s" }.joinToString("\n")) },
         confirmButton = {
-            TextButton(onClick = onAccept) { Text(if (offer.unload) "Hentikan Berurutan" else "Mulai Berurutan") }
+            TextButton(onClick = onAccept) { Text(if (offer.unload) t("Berhenti Berurutan", "Stop in Order") else t("Mulai Berurutan", "Run in Order")) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Batal") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(t("Batal", "Cancel")) } },
     )
 }
 
@@ -134,8 +140,8 @@ private fun workOf(ui: UiState, name: String) = when (name) {
 @Composable
 private fun EmptyHint(filter: DriverFilter) {
     val text = when (filter) {
-        DriverFilter.ACTIVE -> "Belum ada driver yang jalan. Tekan Mulai di salah satu kartu."
-        else -> "Belum ada berkas di sini. Tekan Upload & Pasang Driver, atau taruh .ko/.sh di /data/local/tmp."
+        DriverFilter.ACTIVE -> t("Belum ada driver yang jalan. Tekan Mulai di salah satu kartu.", "No driver is running yet. Tap Run on one of the cards.")
+        else -> t("Belum ada berkas di sini. Tekan Upload & Pasang Driver, atau taruh .ko/.sh di /data/local/tmp.", "No files here yet. Tap Upload & Install Driver, or put a .ko/.sh in /data/local/tmp.")
     }
     Text(text, color = Muted, style = MaterialTheme.typography.bodyMedium)
 }
@@ -143,5 +149,5 @@ private fun EmptyHint(filter: DriverFilter) {
 private fun copy(ctx: Context, text: String) {
     val cm = ctx.getSystemService(ClipboardManager::class.java)
     cm.setPrimaryClip(ClipData.newPlainText("Paradise log", text))
-    Toast.makeText(ctx, "Log disalin", Toast.LENGTH_SHORT).show()
+    Toast.makeText(ctx, t("Log disalin", "Log copied"), Toast.LENGTH_SHORT).show()
 }

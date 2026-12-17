@@ -7,7 +7,9 @@ import id.alfa.paradise.driver.DriverFile
 import id.alfa.paradise.driver.KMod
 import id.alfa.paradise.driver.RootStatus
 import id.alfa.paradise.driver.SysInfo
+import id.alfa.paradise.driver.ParadiseState
 import id.alfa.paradise.driver.paradiseLabel
+import id.alfa.paradise.driver.paradiseState
 import id.alfa.paradise.ui.parts.DriverFilter
 
 data class UiState(
@@ -30,9 +32,12 @@ data class UiState(
     val moduleQuery: String = "",
     /** Tab bawah yang terbuka (0 = Beranda, 1 = Sistem); diingat supaya tampilan sama saat app dibuka lagi. */
     val tab: Int = 0,
+    /** Sedang refresh karena layar digeser ke bawah. */
+    val refreshing: Boolean = false,
 ) {
     val activeDrivers: Int get() = files.count { it.active }
 
     /** Teks status modul paradise untuk header & tab Sistem. */
     val paradise: String get() = paradiseLabel(sys, files)
+    val paradiseOn: Boolean get() = paradiseState(sys, files) != ParadiseState.NONE
 }

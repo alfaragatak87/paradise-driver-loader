@@ -16,6 +16,8 @@ val TerminalBg = Color(0xFF0B0F0C)
 val BrandViolet = Color(0xFF3A2580)
 val BrandDeep = Color(0xFF15102E)
 val Bolt = Color(0xFFFACC15)
+val RunGreen = Color(0xFF22C55E)
+val StopRed = Color(0xFFEF4444)
 
 @Composable
 fun ParadiseTheme(content: @Composable () -> Unit) {

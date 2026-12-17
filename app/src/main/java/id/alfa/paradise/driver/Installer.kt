@@ -1,6 +1,7 @@
 // Aksi driver: Mulai (insmod/jalankan skrip), Hentikan (rmmod), Hapus, dan versi berurutan. Semua lewat pdr.sh + verifikasi.
 package id.alfa.paradise.driver
 
+import id.alfa.paradise.ui.t
 import id.alfa.paradise.log.LogBus
 import id.alfa.paradise.root.Backend
 import id.alfa.paradise.root.BackendResult
@@ -17,7 +18,7 @@ class Installer(
     suspend fun install(f: DriverFile, files: List<DriverFile>, mods: List<KMod>): ChainOffer? = when (f.type) {
         FileType.KO -> loadKo(f, files, mods)
         FileType.SH -> { runSh(f); null }
-        FileType.OTHER -> { log.warn("${f.name} bukan .ko/.sh, tidak bisa dijalankan"); null }
+        FileType.OTHER -> { log.warn(t("${f.name} bukan .ko/.sh, tidak bisa dijalankan", "${f.name} is not a .ko/.sh, cannot run it")); null }
     }
 
     private suspend fun loadKo(f: DriverFile, files: List<DriverFile>, mods: List<KMod>): ChainOffer? {
@@ -26,13 +27,13 @@ class Installer(
         if (missing.isNotEmpty()) {
             val order = Deps.loadOrder(f, files, live)
             if (order != null) {
-                return ChainOffer("Butuh dependency", "${f.name} butuh modul: ${missing.joinToString()}. Mulai berurutan?",
+                return ChainOffer(t("Butuh dependency", "Needs dependency"), t("${f.name} butuh modul: ${missing.joinToString()}. Mulai berurutan?", "${f.name} needs modules: ${missing.joinToString()}. Run in order?"),
                     order.map { it.name }, unload = false)
             }
-            log.warn("${f.name} butuh ${missing.joinToString()} yang belum aktif dan tidak ada di /data/local/tmp")
+            log.warn(t("${f.name} butuh ${missing.joinToString()} yang belum aktif dan tidak ada di /data/local/tmp", "${f.name} needs ${missing.joinToString()}, which is not running and not in /data/local/tmp"))
         }
         if (f.info.vermagicMatch == VermagicMatch.MISMATCH) {
-            log.warn("vermagic ${f.info.vermagic} tidak cocok dengan kernel; insmod kemungkinan ditolak")
+            log.warn(t("vermagic ${f.info.vermagic} tidak cocok dengan kernel; insmod kemungkinan ditolak", "vermagic ${f.info.vermagic} does not match the kernel; insmod will likely be rejected"))
         }
         val ok = loadOne(f)
         if (ok != null) return null
@@ -40,7 +41,7 @@ class Installer(
         if (syms.isEmpty()) return null
         val providers = files.filter { p -> p.type == FileType.KO && p.name != f.name && p.info.exports.any { it in syms } }
         if (providers.isEmpty()) return null
-        return ChainOffer("Unknown symbol", "Simbol ${syms.joinToString()} disediakan oleh ${providers.joinToString { it.name }}. Mulai berurutan?",
+        return ChainOffer("Unknown symbol", t("Simbol ${syms.joinToString()} disediakan oleh ${providers.joinToString { it.name }}. Mulai berurutan?", "Symbols ${syms.joinToString()} are provided by ${providers.joinToString { it.name }}. Run in order?"),
             providers.map { it.name } + f.name, unload = false)
     }
 
@@ -53,7 +54,7 @@ class Installer(
         lastSyms = r.all("USYM").map { it.col(0) }
         if (r.ok) {
             val m = r.first("OK")!!.col(0)
-            log.success("${f.name} aktif sebagai '$m' (${r.first("OK")!!.col(1)})")
+            log.success(t("${f.name} aktif sebagai '$m'", "${f.name} running as '$m'") + " (${r.first("OK")!!.col(1)})")
             repo.remember(f, action = "load", result = "SUCCESS")
             return m
         }
@@ -70,13 +71,13 @@ class Installer(
         log.cmd("sh /data/local/tmp/${f.name}")
         val r = runner.run(f.name, SH_TIMEOUT_MS, onLine = { log.info("│ $it") }, onPartial = log::partial)
         if (runner.wasStopped) {
-            log.info("■ ${f.name} dihentikan")
+            log.info(t("■ ${f.name} dihentikan", "■ ${f.name} stopped"))
             return false
         }
         val newMods = r.all("NEWMOD").map { it.col(0) }
-        newMods.forEach { log.info("modul baru aktif: $it") }
+        newMods.forEach { log.info(t("modul baru aktif: $it", "new module running: $it")) }
         if (r.ok) {
-            log.success("${f.name} selesai, exit code 0" + if (newMods.isEmpty()) "" else " (+${newMods.size} modul)")
+            log.success(t("${f.name} selesai, exit code 0", "${f.name} finished, exit code 0") + if (newMods.isEmpty()) "" else t(" (+${newMods.size} modul)", " (+${newMods.size} modules)"))
             repo.remember(f, action = "run", result = "SUCCESS", scriptModules = (f.scriptModules + newMods).distinct())
             return true
         }
@@ -85,12 +86,12 @@ class Installer(
         return false
     }
 
-    /** Hentikan. Output: tawaran "Hentikan Berurutan" bila modul masih dipakai modul lain. */
+    /** Hentikan. Output: tawaran "Berhenti Berurutan" bila modul masih dipakai modul lain. */
     suspend fun uninstall(f: DriverFile, files: List<DriverFile>, mods: List<KMod>): ChainOffer? {
         val targets = if (f.type == FileType.KO) listOfNotNull(f.info.moduleName) else f.scriptModules.reversed()
         val liveTargets = targets.filter { t -> mods.any { it.name == t } }
         if (liveTargets.isEmpty()) {
-            log.info("${f.name}: tidak ada modul aktif untuk dihentikan")
+            log.info(t("${f.name}: tidak ada modul aktif untuk dihentikan", "${f.name}: no running module to stop"))
             return null
         }
         for (m in liveTargets) {
@@ -107,11 +108,11 @@ class Installer(
         val own = files.flatMap { listOfNotNull(it.info.moduleName) + it.scriptModules }.toSet()
         val foreign = order.filter { it != m && it !in own }
         if (foreign.isNotEmpty()) {
-            log.failed(ErrStage.KERNEL_MOD, "$m masih dipakai modul sistem/vendor: ${foreign.joinToString()}. Tidak dihentikan otomatis.")
+            log.failed(ErrStage.KERNEL_MOD, t("$m masih dipakai modul sistem/vendor: ${foreign.joinToString()}. Tidak dihentikan otomatis.", "$m is still used by system/vendor modules: ${foreign.joinToString()}. Not stopped automatically."))
             return null
         }
-        log.warn("$m masih dipakai oleh: ${mods.first { it.name == m }.usedBy.joinToString()}")
-        return ChainOffer("Modul masih dipakai", "$m dipakai modul lain. Hentikan berurutan: ${order.joinToString(" → ")}?",
+        log.warn(t("$m masih dipakai oleh: ${mods.first { it.name == m }.usedBy.joinToString()}", "$m is still used by: ${mods.first { it.name == m }.usedBy.joinToString()}"))
+        return ChainOffer(t("Modul masih dipakai", "Module still in use"), t("$m dipakai modul lain. Berhenti berurutan: ${order.joinToString(" → ")}?", "$m is used by other modules. Stop in order: ${order.joinToString(" → ")}?"),
             order, unload = true)
     }
 
@@ -120,7 +121,7 @@ class Installer(
         log.cmd("rmmod $m")
         val r = backend.call("unload", m)
         if (r.ok) {
-            log.info("✓ $m dihentikan (${r.first("OK")!!.col(1)})")
+            log.info(t("✓ $m dihentikan", "✓ $m stopped") + " (${r.first("OK")!!.col(1)})")
             return true
         }
         fail(r, "rmmod $m")
@@ -129,22 +130,22 @@ class Installer(
 
     /** Jalankan langkah berurutan; berhenti di langkah pertama yang gagal. */
     suspend fun runChain(offer: ChainOffer, files: List<DriverFile>) {
-        log.info("${if (offer.unload) "Hentikan" else "Mulai"} Berurutan: ${offer.steps.joinToString(" → ")}")
+        log.info((if (offer.unload) t("Berhenti Berurutan", "Stop in order") else t("Mulai Berurutan", "Run in order")) + ": ${offer.steps.joinToString(" → ")}")
         offer.steps.forEachIndexed { i, step ->
-            log.info("langkah ${i + 1}/${offer.steps.size}: $step")
+            log.info(t("langkah ${i + 1}/${offer.steps.size}: $step", "step ${i + 1}/${offer.steps.size}: $step"))
             val ok = if (offer.unload) unloadOne(step) else installStep(step, files)
             if (!ok) {
-                log.failed(ErrStage.KERNEL_MOD, "berhenti di langkah ${i + 1} ($step)")
+                log.failed(ErrStage.KERNEL_MOD, t("berhenti di langkah ${i + 1} ($step)", "stopped at step ${i + 1} ($step)"))
                 return
             }
         }
         if (!offer.unload) { state.saveChain(offer.steps); repo.persist() }
-        log.info("berurutan selesai: ${offer.steps.size} langkah terverifikasi")
+        log.info(t("berurutan selesai: ${offer.steps.size} langkah terverifikasi", "in-order run finished: ${offer.steps.size} steps verified"))
     }
 
     private suspend fun installStep(name: String, files: List<DriverFile>): Boolean {
         val f = files.firstOrNull { it.name == name } ?: run {
-            log.failed(ErrStage.FILE_IO, "$name tidak ditemukan saat scan"); return false
+            log.failed(ErrStage.FILE_IO, t("$name tidak ditemukan saat scan", "$name not found during scan")); return false
         }
         return if (f.type == FileType.SH) runSh(f) else loadOne(f) != null
     }
@@ -158,14 +159,14 @@ class Installer(
         }
         log.cmd("rm /data/local/tmp/${f.name}")
         val r = backend.call("rm", f.name)
-        if (r.ok) { log.info("✓ ${f.name} dihapus"); repo.forget(f.name) } else fail(r, "rm ${f.name}")
+        if (r.ok) { log.info(t("✓ ${f.name} dihapus", "✓ ${f.name} deleted")); repo.forget(f.name) } else fail(r, "rm ${f.name}")
         return null
     }
 
     private suspend fun repoActive(f: DriverFile): Boolean {
         val live = repo.modules().map { it.name }.toSet()
         val still = (listOfNotNull(f.info.moduleName) + f.scriptModules).any { it in live }
-        if (still) log.failed(ErrStage.KERNEL_MOD, "${f.name} tidak dihapus karena modulnya masih aktif")
+        if (still) log.failed(ErrStage.KERNEL_MOD, t("${f.name} tidak dihapus karena modulnya masih aktif", "${f.name} not deleted because its module is still running"))
         return still
     }
 
@@ -178,7 +179,7 @@ class Installer(
     fun fail(r: BackendResult, what: String): ErrStage {
         val err = r.error
         val stage = err?.col(0)?.let { s -> ErrStage.entries.firstOrNull { it.name == s } } ?: ErrStage.KERNEL_MOD
-        log.failed(stage, err?.col(1)?.ifBlank { null } ?: "$what gagal")
+        log.failed(stage, err?.col(1)?.ifBlank { null } ?: t("$what gagal", "$what failed"))
         r.all("DMESG").forEach { log.info("dmesg: ${it.col(0)}") }
         return stage
     }

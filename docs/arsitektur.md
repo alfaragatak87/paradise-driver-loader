@@ -3,7 +3,7 @@
 ```
 UI (Compose)  HomeScreen / SystemScreen / parts
    │  StateFlow<UiState>
-MainViewModel ── antrean tugas (Mutex) ── LogBus
+Engine (satu per proses, di ParadiseApp) ── antrean tugas (Mutex) ── LogBus (disimpan ke log.txt)
    │
    ├─ RootDetector  (su -c "id -u", timeout 5 dtk)
    ├─ DriverRepo    (scan + modules + status dari StateStore)
@@ -15,6 +15,10 @@ MainViewModel ── antrean tugas (Mutex) ── LogBus
 ```
 
 ## Keputusan
+- **Engine bukan ViewModel**: dibuat sekali di `ParadiseApp`, jadi state, log, dan skrip yang jalan tidak hilang saat layar ditutup/dibuka lagi.
+- **ScriptService** (foreground service, tipe `specialUse`) hanya aktif selama skrip `.sh` jalan, supaya proses app tidak dimatikan saat di-swipe dari Recent. BACK hanya memindah app ke latar belakang.
+- **Dua bahasa** lewat `t("indo", "english")` (`ui/Lang.kt`), bukan resource Android: ganti bahasa langsung tanpa restart. Pesan dari `pdr.sh` tetap bahasa Indonesia.
+- **Status modul paradise**: dari `/proc/modules`, log kernel (`[paradise]`), atau catatan app bahwa skrip yang menanam modul `paradise` sukses dijalankan sejak boot terakhir (modul ini menyembunyikan diri dari `/proc/modules`).
 - **su manual + satu skrip** (bukan libsu): tanpa dependensi pihak ketiga, skrip bisa diuji langsung dari adb/Termux.
 - **state.json di folder privat app**: tidak ikut ter-scan, tidak terhapus lewat MT Manager. Sinkron lewat SHA-256.
 - **Status BARU/DIGANTI** bertahan sampai berkas "dikenal": dibuka di Bottom Sheet atau dipasang/dilepas.

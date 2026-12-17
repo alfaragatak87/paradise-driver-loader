@@ -1,6 +1,7 @@
 // Mengecek izin su (dengan timeout) dan membaca info sistem + jenis root lewat pdr.sh.
 package id.alfa.paradise.root
 
+import id.alfa.paradise.ui.t
 import id.alfa.paradise.driver.RootStatus
 import id.alfa.paradise.driver.SysInfo
 
@@ -14,10 +15,10 @@ object RootDetector {
         val res = RootShell.run("id -u", RootShell.CHECK_TIMEOUT_MS)
         return when {
             res.notFound -> RootStatus.NO_ROOT to
-                "su tidak ditemukan. Tidak ada root, atau KernelSU/Magisk belum memberi izin ke app ini."
-            res.timedOut -> RootStatus.DENIED to "su tidak menjawab dalam ${RootShell.CHECK_TIMEOUT_MS / 1000} detik (prompt izin?)"
-            res.code == 0 && res.out.firstOrNull()?.trim() == "0" -> RootStatus.GRANTED to "su diizinkan (uid=0)"
-            else -> RootStatus.DENIED to "su ditolak (kode ${res.code}) ${res.err}".trim()
+                t("su tidak ditemukan. Tidak ada root, atau KernelSU/Magisk belum memberi izin ke app ini.", "su not found. No root, or KernelSU/Magisk has not granted this app.")
+            res.timedOut -> RootStatus.DENIED to t("su tidak menjawab dalam ${RootShell.CHECK_TIMEOUT_MS / 1000} detik (prompt izin?)", "su did not answer within ${RootShell.CHECK_TIMEOUT_MS / 1000} seconds (permission prompt?)")
+            res.code == 0 && res.out.firstOrNull()?.trim() == "0" -> RootStatus.GRANTED to t("su diizinkan (uid=0)", "su granted (uid=0)")
+            else -> RootStatus.DENIED to t("su ditolak (kode ${res.code}) ${res.err}", "su denied (code ${res.code}) ${res.err}").trim()
         }
     }
 
@@ -45,7 +46,7 @@ object RootDetector {
         "kernelsu" -> "KernelSU"
         "magisk" -> "Magisk"
         "apatch" -> "APatch"
-        "generic" -> "Root generik"
-        else -> "Tidak diketahui"
+        "generic" -> t("Root generik", "Generic root")
+        else -> t("Tidak diketahui", "Unknown")
     }
 }

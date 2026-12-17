@@ -3,7 +3,7 @@
 **Aplikasi Android untuk memasang, menjalankan, dan mematikan driver kernel (`.ko`) dan skrip (`.sh`) di HP yang sudah di-root, tanpa perlu mengetik perintah di terminal.**
 
 Biasanya untuk memuat driver kernel kamu harus membuka Termux/adb lalu mengetik `su`, `insmod`, `rmmod`, dan membaca `dmesg` sendiri.
-Paradise Driver Loader menggantinya dengan tombol: **Pasang → Mulai → Hentikan**. App juga memeriksa apakah driver benar-benar aktif, lalu menjelaskan kalau gagal dan di tahap mana gagalnya.
+Paradise Driver Loader menggantinya dengan tombol: **Pasang → Mulai → Berhenti**. App juga memeriksa apakah driver benar-benar aktif, lalu menjelaskan kalau gagal dan di tahap mana gagalnya.
 
 <p align="center">
   <img src="docs/img/beranda.jpg" width="250" alt="Beranda">
@@ -20,13 +20,16 @@ Paradise Driver Loader menggantinya dengan tombol: **Pasang → Mulai → Hentik
 
 - **Cek root otomatis**: tahu apakah izin `su` diberikan, ditolak, atau HP tidak di-root, dan mengenali jenis root-nya.
 - **Pasang**: simpan driver `.ko` / skrip `.sh` ke HP lewat tombol Upload. Driver belum jalan.
-- **Mulai / Hentikan**: jalankan atau matikan driver kapan saja. Berkasnya tetap tersimpan.
+- **Mulai / Berhenti**: jalankan atau matikan driver kapan saja. Tombol Mulai berwarna hijau, Berhenti merah. Berkasnya tetap tersimpan.
 - **Hasil yang jujur**: `[SUCCESS]` hijau hanya muncul kalau driver benar-benar terlihat aktif di `/proc/modules` (untuk `.ko`) atau skrip selesai dengan exit code 0. Kalau gagal, muncul `[FAILED]` merah beserta lokasi errornya, misalnya `KERNEL_COMPAT` untuk driver yang tidak cocok dengan kernel.
 - **Info driver**: ketuk kartu untuk melihat kegunaan, pembuat, dependensi, kecocokan dengan kernel, dan asal berkas.
 - **Selalu sinkron**: berkas yang ditambah, ditimpa, atau dihapus dari luar (misalnya lewat MT Manager) langsung terdeteksi lewat SHA-256.
 - **Driver yang saling bergantung**: bisa dijalankan atau dimatikan berurutan (dependency dulu).
-- **Terminal interaktif**: output skrip tampil langsung. Kalau skrip bertanya (misalnya `Lanjut? [y/n]`), jawab lewat kolom di kotak log atau tombol cepat **y / n / Enter**. Skrip yang sedang jalan bisa dihentikan dengan **■ Hentikan** di kartunya atau **Stop**.
+- **Terminal interaktif**: output skrip tampil langsung. Kalau skrip bertanya (misalnya `Lanjut? [y/n]`), jawab lewat kolom di kotak log atau tombol cepat **y / n / Enter**. Skrip yang sedang jalan bisa dihentikan dengan tombol merah **■ Berhenti** di kartunya atau **Stop**.
 - **Konflik berkas**: kalau nama berkas sudah ada, kamu bisa memilih Ganti/Timpa, Hapus File Lama, atau Batal.
+- **Dua bahasa**: geser atau ketuk sakelar bendera 🇮🇩 / 🇬🇧 di kanan atas untuk ganti Indonesia ↔ English.
+- **Geser ke bawah untuk refresh** di Beranda maupun Sistem.
+- **Tampilan tetap**: log, tab, filter, dan posisi gulir tetap sama saat app ditutup lalu dibuka lagi. Selama skrip jalan, ada notifikasi dan skripnya tetap hidup walau app di-swipe dari Recent.
 - **Tab Sistem**: info root, kernel, versi Android, dan daftar modul kernel yang sedang aktif (bisa dicari).
 
 ## Syarat
@@ -52,15 +55,15 @@ Lewat komputer (adb): `adb install -r paradise-driver-loader-debug.apk`
 
 1. **Pasang**: tekan **Upload & Pasang Driver** dan pilih berkas `.ko` / `.sh`. Bisa juga menaruh berkasnya langsung di `/data/local/tmp`.
 2. **Mulai**: tekan **▶ Mulai** di kartu driver. Tunggu sampai log hijau `[SUCCESS]` muncul.
-3. **Hentikan**: tekan **■ Hentikan** untuk mematikan driver. Berkasnya tetap ada dan bisa dimulai lagi.
+3. **Berhenti**: tekan **■ Berhenti** (merah) untuk mematikan driver. Berkasnya tetap ada dan bisa dimulai lagi.
 4. **Hapus**: ketuk kartu → **Hapus**. Ini membuang berkas dari HP dan meminta konfirmasi dulu.
 
 Arti badge di kartu:
 
 | Badge | Arti |
 |---|---|
-| AKTIF | Driver sedang jalan |
-| DIJALANKAN | Skrip sudah sukses dijalankan (tombol jadi **Lagi** untuk menjalankan ulang). Skrip yang sudah selesai tidak perlu dihentikan; tombol **Hentikan** muncul selama skrip masih jalan atau bila modul yang dimuatnya terlihat aktif. |
+| BERJALAN | Driver sedang jalan |
+| DIJALANKAN | Skrip sudah sukses dijalankan (tombol jadi **Lagi** untuk menjalankan ulang). Skrip yang sudah selesai tidak perlu dihentikan; tombol **Berhenti** muncul selama skrip masih jalan atau bila modul yang dimuatnya terlihat aktif. |
 | BARU | Berkas baru, belum pernah dibuka atau dijalankan |
 | DIGANTI | Isi berkas berubah sejak terakhir dicek |
 | TIDAK BERUBAH | Sama seperti terakhir dicek |

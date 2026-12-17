@@ -1,6 +1,7 @@
 // Menjalankan skrip .sh lewat `pdr.sh exec` dengan stdin tetap tersambung: output tampil langsung, pengguna bisa kirim jawaban (y/n dll) atau Stop.
 package id.alfa.paradise.root
 
+import id.alfa.paradise.ui.t
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -40,7 +41,7 @@ class ScriptRunner(private val backend: Backend) {
         val p = try {
             ProcessBuilder("su", "-c", cmd).redirectErrorStream(true).start()
         } catch (e: IOException) {
-            val err = Rec("ERR", listOf("ROOT_SU", "su tidak bisa dijalankan: ${e.message}"))
+            val err = Rec("ERR", listOf("ROOT_SU", t("su tidak bisa dijalankan: ${e.message}", "su cannot be started: ${e.message}")))
             return@withContext BackendResult(listOf(err), ShellResult(-1, emptyList(), e.message.orEmpty(), notFound = true))
         }
         proc = p; writer = p.outputStream.bufferedWriter(); pid = null; stopped = false
@@ -57,7 +58,7 @@ class ScriptRunner(private val backend: Backend) {
             }
         }
         if (recs.none { it.tag == "RC" || it.tag == "ERR" }) {
-            val why = if (stopped) "dihentikan (Stop / batas waktu)" else "pdr.sh exec berhenti tanpa kode keluar"
+            val why = if (stopped) t("dihentikan (Stop / batas waktu)", "stopped (Stop / time limit)") else t("pdr.sh exec berhenti tanpa kode keluar", "pdr.sh exec ended without an exit code")
             recs += Rec("ERR", listOf("SCRIPT_EXEC", why))
         }
         BackendResult(recs, ShellResult(p.exitValue(), emptyList(), ""))

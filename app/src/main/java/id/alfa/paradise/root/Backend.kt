@@ -1,6 +1,7 @@
 // Jembatan ke backend "Paradise Driver Root" (assets/pdr.sh): menyalin skrip, memanggilnya, dan mengurai keluarannya.
 package id.alfa.paradise.root
 
+import id.alfa.paradise.ui.t
 import android.content.Context
 import java.io.File
 
@@ -44,7 +45,7 @@ class Backend(private val context: Context) {
             Rec(parts.first(), parts.drop(1))
         }.toMutableList()
         when {
-            res.notFound -> recs += Rec("ERR", listOf("ROOT_SU", "su tidak bisa dijalankan: ${res.err}"))
+            res.notFound -> recs += Rec("ERR", listOf("ROOT_SU", t("su tidak bisa dijalankan: ${res.err}", "su cannot be started: ${res.err}")))
             res.timedOut -> recs += Rec("ERR", listOf("SCRIPT_EXEC", "pdr.sh ${args.firstOrNull()} melewati batas waktu"))
             recs.none { it.tag == "ERR" } && res.code != 0 && res.err.isNotBlank() ->
                 recs += Rec("ERR", listOf("ROOT_SU", "su keluar ${res.code}: ${res.err}"))

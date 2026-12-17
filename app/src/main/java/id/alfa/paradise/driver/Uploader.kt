@@ -1,6 +1,7 @@
 // Upload & Pasang: salin berkas pilihan (SAF) ke cache, cek tabrakan nama/modul, lalu simpan ke /data/local/tmp lewat su.
 package id.alfa.paradise.driver
 
+import id.alfa.paradise.ui.t
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
@@ -24,14 +25,14 @@ class Uploader(
     suspend fun copyToCache(uri: Uri): File? = withContext(Dispatchers.IO) {
         val name = displayName(uri)?.replace('/', '_')?.trim()
         if (name.isNullOrBlank() || name == "." || name == "..") {
-            log.failed(ErrStage.FILE_IO, "nama berkas tidak terbaca"); return@withContext null
+            log.failed(ErrStage.FILE_IO, t("nama berkas tidak terbaca", "file name unreadable")); return@withContext null
         }
         runCatching {
             val out = File(dir, name)
             context.contentResolver.openInputStream(uri)!!.use { input -> out.outputStream().use { input.copyTo(it) } }
             out.setReadable(true, false)
             out
-        }.onFailure { log.failed(ErrStage.FILE_IO, "salin $name: ${it.message}") }.getOrNull()
+        }.onFailure { log.failed(ErrStage.FILE_IO, t("salin $name: ${it.message}", "copy $name: ${it.message}")) }.getOrNull()
     }
 
     /** Cek tabrakan: nama sudah ada di /data/local/tmp, atau nama modul .ko sudah aktif. */
@@ -54,11 +55,11 @@ class Uploader(
         val r = backend.call("put", cache.absolutePath, cache.name)
         val ok = r.first("OK")
         if (ok == null) {
-            log.failed(ErrStage.FILE_IO, r.error?.col(1) ?: "put ${cache.name} gagal")
+            log.failed(ErrStage.FILE_IO, r.error?.col(1) ?: t("put ${cache.name} gagal", "put ${cache.name} failed"))
             return false
         }
         repo.markUploaded(cache.name, ok.col(1), cache.length())
-        log.info("✓ ${cache.name} tersimpan (sha256 ${ok.col(1).take(12)}…)")
+        log.info(t("✓ ${cache.name} tersimpan (sha256 ${ok.col(1).take(12)}…)", "✓ ${cache.name} saved (sha256 ${ok.col(1).take(12)}…)"))
         cache.delete()
         return true
     }

@@ -1,6 +1,7 @@
 // Kotak log gaya terminal (monospace) tanpa judul: output live, baris prompt, kolom jawaban (y/n/Enter/Stop) saat skrip jalan, Perbesar/Clear/Copy.
 package id.alfa.paradise.ui.parts
 
+import id.alfa.paradise.ui.t
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -71,7 +72,7 @@ fun LogBox(lines: List<LogLine>, partial: String, running: String?, actions: Log
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(TerminalBg)) {
         Box(Modifier.fillMaxWidth().height(if (big) LOG_BIG else LOG_SMALL).padding(horizontal = 10.dp, vertical = 8.dp)) {
             if (lines.isEmpty() && partial.isEmpty()) {
-                Text("$ log hasil Mulai/Hentikan muncul di sini", color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp)
+                Text(t("$ log hasil Mulai/Berhenti muncul di sini", "$ Run/Stop results appear here"), color = Muted, fontFamily = FontFamily.Monospace, fontSize = 12.sp)
             }
             LazyColumn(Modifier.fillMaxSize(), state = list) {
                 items(lines) { LogRow(it) }
@@ -81,11 +82,11 @@ fun LogBox(lines: List<LogLine>, partial: String, running: String?, actions: Log
         if (running != null) InputBar(running, actions)
         Row(Modifier.fillMaxWidth().padding(end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                "${lines.size} baris",
+                t("${lines.size} baris", "${lines.size} lines"),
                 color = Muted, fontSize = 11.sp, fontFamily = FontFamily.Monospace,
                 modifier = Modifier.padding(start = 12.dp).weight(1f),
             )
-            TextButton(onClick = { big = !big }) { Text(if (big) "Perkecil" else "Perbesar") }
+            TextButton(onClick = { big = !big }) { Text(if (big) t("Perkecil", "Shrink") else t("Perbesar", "Expand")) }
             TextButton(onClick = actions.onClear) { Text("Clear") }
             TextButton(onClick = actions.onCopy) { Text("Copy") }
         }
@@ -98,17 +99,17 @@ private fun InputBar(running: String, actions: LogActions) {
     var text by rememberSaveable { mutableStateOf("") }
     val send = { actions.onSend(text); text = "" }
     Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp)) {
-        Text("▶ $running sedang jalan. Ketik jawaban bila diminta:", color = Ok, fontSize = 12.sp)
+        Text(t("▶ $running sedang jalan. Ketik jawaban bila diminta:", "▶ $running is running. Type an answer when asked:"), color = Ok, fontSize = 12.sp)
         Row(verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(
                 value = text, onValueChange = { text = it }, singleLine = true,
-                placeholder = { Text("jawaban…", fontFamily = FontFamily.Monospace) },
+                placeholder = { Text(t("jawaban…", "answer…"), fontFamily = FontFamily.Monospace) },
                 textStyle = TextStyle(fontFamily = FontFamily.Monospace, color = PLAIN),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                 keyboardActions = KeyboardActions(onSend = { send() }),
                 modifier = Modifier.weight(1f),
             )
-            IconButton(onClick = send) { Icon(Icons.Filled.Send, contentDescription = "Kirim", tint = Ok) }
+            IconButton(onClick = send) { Icon(Icons.Filled.Send, contentDescription = t("Kirim", "Send"), tint = Ok) }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             AssistChip(onClick = { actions.onSend("y") }, label = { Text("y") })

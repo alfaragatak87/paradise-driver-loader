@@ -1,6 +1,9 @@
 // Header Beranda: judul + Sync, kartu status besar (Siap / Butuh izin root), badge Root Aktif & Driver Aktif, info perangkat.
 package id.alfa.paradise.ui.parts
 
+import id.alfa.paradise.ui.I18n
+import id.alfa.paradise.ui.Lang
+import id.alfa.paradise.ui.t
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -41,7 +44,10 @@ import id.alfa.paradise.ui.theme.Ok
 import id.alfa.paradise.ui.theme.Warn
 
 @Composable
-fun Header(root: RootStatus, sys: SysInfo, paradise: String, activeDrivers: Int, busy: Boolean, onSync: () -> Unit) {
+fun Header(
+    root: RootStatus, sys: SysInfo, paradise: String, paradiseOn: Boolean, activeDrivers: Int, busy: Boolean,
+    onSync: () -> Unit, onLang: (Lang) -> Unit,
+) {
     Column(Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -52,19 +58,20 @@ fun Header(root: RootStatus, sys: SysInfo, paradise: String, activeDrivers: Int,
             )
             if (busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
             IconButton(onClick = onSync, enabled = !busy) { Icon(Icons.Filled.Refresh, contentDescription = "Sync") }
+            LangSwitch(I18n.lang, onLang)
         }
         Spacer(Modifier.height(8.dp))
-        StatusHero(root, sys, paradise, activeDrivers)
+        StatusHero(root, sys, paradise, paradiseOn, activeDrivers)
     }
 }
 
 @Composable
-private fun StatusHero(root: RootStatus, sys: SysInfo, paradise: String, activeDrivers: Int) {
+private fun StatusHero(root: RootStatus, sys: SysInfo, paradise: String, paradiseOn: Boolean, activeDrivers: Int) {
     val (title, hint, color) = when (root) {
-        RootStatus.GRANTED -> Triple("Siap dipakai", "Root aktif. Pasang driver, lalu tekan Mulai.", Ok)
-        RootStatus.CHECKING -> Triple("Memeriksa root…", "Tunggu sebentar.", Warn)
-        RootStatus.DENIED -> Triple("Izin root ditolak", "Izinkan app ini di manager root, lalu Cek Ulang.", Bad)
-        RootStatus.NO_ROOT -> Triple("Butuh izin root", "Buka manager KernelSU/Magisk, izinkan app ini.", Bad)
+        RootStatus.GRANTED -> Triple(t("Siap dipakai", "Ready"), t("Root aktif. Pasang driver, lalu tekan Mulai.", "Root active. Install a driver, then tap Run."), Ok)
+        RootStatus.CHECKING -> Triple(t("Memeriksa root…", "Checking root…"), t("Tunggu sebentar.", "Please wait."), Warn)
+        RootStatus.DENIED -> Triple(t("Izin root ditolak", "Root permission denied"), t("Izinkan app ini di manager root, lalu Cek Ulang.", "Allow this app in your root manager, then Check Again."), Bad)
+        RootStatus.NO_ROOT -> Triple(t("Butuh izin root", "Root permission needed"), t("Buka manager KernelSU/Magisk, izinkan app ini.", "Open KernelSU/Magisk manager and allow this app."), Bad)
     }
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
@@ -85,8 +92,8 @@ private fun StatusHero(root: RootStatus, sys: SysInfo, paradise: String, activeD
         }
         Spacer(Modifier.height(14.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Pill(if (root == RootStatus.GRANTED) "● Root Aktif" else "○ ${root.label}", color)
-            Pill("Driver Aktif: $activeDrivers", if (activeDrivers > 0) Ok else Color.White.copy(alpha = 0.7f))
+            Pill(if (root == RootStatus.GRANTED) t("● Root Aktif", "● Root Active") else "○ ${root.label}", color)
+            Pill(t("Driver Aktif: $activeDrivers", "Running drivers: $activeDrivers"), if (activeDrivers > 0) Ok else Color.White.copy(alpha = 0.7f))
         }
         Spacer(Modifier.height(12.dp))
         Text("${sys.device} · Android ${sys.android}", style = MaterialTheme.typography.bodyMedium, color = Color.White)
@@ -95,9 +102,9 @@ private fun StatusHero(root: RootStatus, sys: SysInfo, paradise: String, activeD
             style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.7f),
         )
         Text(
-            "Modul paradise: $paradise",
+            t("Modul paradise: $paradise", "paradise module: $paradise"),
             style = MaterialTheme.typography.bodySmall,
-            color = if (paradise.startsWith("belum")) Muted else Ok,
+            color = if (paradiseOn) Ok else Muted,
         )
     }
 }

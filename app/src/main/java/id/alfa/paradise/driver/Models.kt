@@ -1,21 +1,29 @@
 // Model data bersama: status root, info sistem, modul kernel, berkas driver, konflik, dan lokasi error.
 package id.alfa.paradise.driver
 
-enum class RootStatus(val label: String) {
-    CHECKING("Memeriksa root…"),
-    GRANTED("Root Aktif"),
-    DENIED("Root Ditolak"),
-    NO_ROOT("Tidak Ada Root"),
+import id.alfa.paradise.ui.t
+
+enum class RootStatus(private val id: String, private val en: String) {
+    CHECKING("Memeriksa root…", "Checking root…"),
+    GRANTED("Root Aktif", "Root Active"),
+    DENIED("Root Ditolak", "Root Denied"),
+    NO_ROOT("Tidak Ada Root", "No Root"),
+    ;
+
+    val label: String get() = t(id, en)
 }
 
 /** Lokasi/tahap error sesuai spesifikasi. */
 enum class ErrStage { ROOT_SU, FILE_IO, COLLISION, KERNEL_COMPAT, KERNEL_MOD, SCRIPT_EXEC, STATE_SYNC }
 
-enum class FileStatus(val label: String) {
-    NEW("BARU"),
-    CHANGED("DIGANTI"),
-    SAME("TIDAK BERUBAH"),
-    DELETED("DIHAPUS"),
+enum class FileStatus(private val id: String, private val en: String) {
+    NEW("BARU", "NEW"),
+    CHANGED("DIGANTI", "CHANGED"),
+    SAME("TIDAK BERUBAH", "UNCHANGED"),
+    DELETED("DIHAPUS", "DELETED"),
+    ;
+
+    val label: String get() = t(id, en)
 }
 
 enum class FileType { KO, SH, OTHER;
@@ -29,11 +37,14 @@ enum class FileType { KO, SH, OTHER;
 }
 
 /** Hasil pencocokan vermagic modul dengan kernel yang berjalan. */
-enum class VermagicMatch(val label: String) {
-    EXACT("Cocok persis"),
-    COMPATIBLE("Versi beda, flag sama (MODVERSIONS: ditentukan CRC simbol)"),
-    MISMATCH("TIDAK COCOK"),
-    UNKNOWN("Tidak ada vermagic"),
+enum class VermagicMatch(private val id: String, private val en: String) {
+    EXACT("Cocok persis", "Exact match"),
+    COMPATIBLE("Versi beda, flag sama (MODVERSIONS: ditentukan CRC simbol)", "Different version, same flags (MODVERSIONS: symbol CRCs decide)"),
+    MISMATCH("TIDAK COCOK", "MISMATCH"),
+    UNKNOWN("Tidak ada vermagic", "No vermagic"),
+    ;
+
+    val label: String get() = t(id, en)
 }
 
 data class SysInfo(
@@ -56,14 +67,26 @@ data class SysInfo(
  * Status modul paradise untuk header & tab Sistem. Sumber: /proc/modules, log kernel,
  * atau catatan app bahwa skrip yang menanam modul itu sukses dijalankan sejak boot terakhir.
  */
-fun paradiseLabel(sys: SysInfo, files: List<DriverFile>): String {
+fun paradiseLabel(sys: SysInfo, files: List<DriverFile>): String = when (paradiseState(sys, files)) {
+    ParadiseState.VISIBLE -> t("aktif terpasang", "actively installed")
+    ParadiseState.HIDDEN -> t("aktif terpasang (tersembunyi dari /proc/modules)", "actively installed (hidden from /proc/modules)")
+    ParadiseState.MAYBE -> t(
+        "mungkin aktif (dijalankan sebelum app mencatat waktu; restart HP untuk memastikan)",
+        "possibly active (run before the app recorded times; restart the phone to be sure)",
+    )
+    ParadiseState.NONE -> t("belum terpasang", "not installed")
+}
+
+enum class ParadiseState { VISIBLE, HIDDEN, MAYBE, NONE }
+
+fun paradiseState(sys: SysInfo, files: List<DriverFile>): ParadiseState {
     val loaders = files.filter { it.info.embeddedModule == PARADISE_MODULE }
     return when {
-        sys.paradise == "visible" -> "aktif terpasang"
-        sys.paradise == "hidden" -> "aktif terpasang (tersembunyi dari /proc/modules)"
-        loaders.any { sys.bootAt > 0 && it.lastRun > sys.bootAt } -> "aktif terpasang (tersembunyi dari /proc/modules)"
-        loaders.any { it.lastRun == -1L } -> "mungkin aktif (dijalankan sebelum app mencatat waktu; restart HP untuk memastikan)"
-        else -> "belum terpasang"
+        sys.paradise == "visible" -> ParadiseState.VISIBLE
+        sys.paradise == "hidden" -> ParadiseState.HIDDEN
+        loaders.any { sys.bootAt > 0 && it.lastRun > sys.bootAt } -> ParadiseState.HIDDEN
+        loaders.any { it.lastRun == -1L } -> ParadiseState.MAYBE
+        else -> ParadiseState.NONE
     }
 }
 
