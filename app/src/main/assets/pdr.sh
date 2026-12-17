@@ -276,6 +276,15 @@ cmd_apkinstall() {
   ) </dev/null >/dev/null 2>&1 &
 }
 
+# Unduh URL ke berkas lewat curl sebagai root (cadangan bila jaringan app diblokir ROM). $1 = url, $2 = tujuan.
+cmd_fetch() {
+  command -v curl >/dev/null 2>&1 || die FILE_IO "curl tidak ada"
+  curl -sSL --max-time 300 -A ParadiseDriverLoader -o "$2.part" "$1" 2>"$OUTF" || die FILE_IO "curl: $(flat < "$OUTF")"
+  mv -f "$2.part" "$2" && chmod 644 "$2"
+  rm -f "$OUTF"
+  out OK "$2" "$(stat -c %s "$2")"
+}
+
 cmd_rm() {
   safe_name "$1"; f="$DIR/$1"
   [ -e "$f" ] || { out OK "$1" "sudah tidak ada"; exit 0; }
@@ -298,6 +307,7 @@ case "$1" in
   stop) cmd_stop "$2" ;;
   ksumod) cmd_ksumod ;;
   apkinstall) cmd_apkinstall "$2" ;;
+  fetch) cmd_fetch "$2" "$3" ;;
   modsync) cmd_modsync "$2" ;;
   rm) cmd_rm "$2" ;;
   *) die ROOT_SU "perintah tidak dikenal: $1" 2 ;;

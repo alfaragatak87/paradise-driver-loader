@@ -67,7 +67,6 @@ class Engine(private val app: Application) {
             )
         }
         watchScripts()
-        checkUpdate()
         runCatching { state.load() }.onFailure { log.failed(ErrStage.STATE_SYNC, t("state.json rusak: ${it.message}", "state.json corrupt: ${it.message}")) }
         checkRoot()
     }
@@ -103,6 +102,7 @@ class Engine(private val app: Application) {
         _ui.update { it.copy(sys = sys) }
         log.info("root: ${sys.rootType} ${sys.rootVersion} · kernel ${sys.kernel}")
         refresh()
+        checkUpdate(force = true)
         log.info(t("Modul paradise: ${_ui.value.paradise}", "paradise module: ${_ui.value.paradise}"))
     }
 
@@ -128,9 +128,20 @@ class Engine(private val app: Application) {
         if (!force && now - lastUpdateCheck < UPDATE_EVERY_MS) return
         lastUpdateCheck = now
         scope.launch {
-            val u = Updater.check(_ui.value.appVersion)
+            val cur = _ui.value.appVersion
+            var u = Updater.check(cur)
+            // Jaringan app bisa diblokir ROM (mis. crDroid "restricted networking"): coba lewat curl sebagai root.
+            if (u == null && Updater.lastError != null && _ui.value.root == RootStatus.GRANTED) {
+                val f = File(app.cacheDir, "release.json")
+                if (backend.call("fetch", Updater.API, f.absolutePath, timeoutMs = FETCH_MS).ok) {
+                    u = runCatching { Updater.parse(f.readText(), cur) }.getOrNull()
+                    Updater.lastError = null
+                }
+                f.delete()
+            }
             _ui.update { it.copy(update = u) }
             when {
+                Updater.lastError != null -> log.warn(t("cek pembaruan gagal: ", "update check failed: ") + Updater.lastError)
                 u != null -> log.info(t("Versi baru v${u.version} tersedia di GitHub", "New version v${u.version} is available on GitHub"))
                 force -> log.info(t("Aplikasi sudah versi terbaru (v${_ui.value.appVersion})", "App is up to date (v${_ui.value.appVersion})"))
             }
@@ -147,7 +158,8 @@ class Engine(private val app: Application) {
             val dest = File(app.cacheDir, "update.apk")
             log.cmd(t("unduh v${u.version}", "download v${u.version}") + " ($url)")
             _ui.update { it.copy(updatePct = 0) }
-            val ok = Updater.download(url, dest) { p -> _ui.update { it.copy(updatePct = p) } }
+            var ok = Updater.download(url, dest) { p -> _ui.update { it.copy(updatePct = p) } }
+            if (!ok) ok = backend.call("fetch", url, dest.absolutePath, timeoutMs = FETCH_MS).ok // cadangan lewat root
             _ui.update { it.copy(updatePct = null) }
             if (!ok) { log.failed(ErrStage.FILE_IO, t("unduhan gagal, coba lagi atau buka GitHub", "download failed, try again or open GitHub")); return@launch }
             log.info(t("✓ terunduh, memasang v${u.version}… app akan terbuka lagi", "✓ downloaded, installing v${u.version}… the app will reopen"))
@@ -347,5 +359,6 @@ class Engine(private val app: Application) {
         private const val KEY_FILTER = "filter"
         private const val KEY_LANG = "lang"
         private const val UPDATE_EVERY_MS = 10 * 60 * 1000L
+        private const val FETCH_MS = 6 * 60 * 1000L
     }
 }
