@@ -68,10 +68,14 @@ cmd_info() {
   out DEVICE "$(getprop ro.product.manufacturer)" "$(getprop ro.product.model)" "$(getprop ro.product.device)"
   out ROM "$(getprop ro.build.display.id)"
   out SELINUX "$(getenforce 2>/dev/null)"
-  if grep -qi paradise /proc/version || uname -r | grep -qi paradise; then
-    out PARADISE 1
+  out UPTIME "$(cut -d' ' -f1 /proc/uptime | cut -d. -f1)"
+  # Modul "paradise": terlihat di /proc/modules, atau tersembunyi tapi tercatat di log kernel sejak boot.
+  if grep -q '^paradise ' /proc/modules; then
+    out PARADISE visible
+  elif dmesg 2>/dev/null | grep -q '\[paradise\]'; then
+    out PARADISE hidden
   else
-    out PARADISE 0
+    out PARADISE none
   fi
 }
 
@@ -109,12 +113,24 @@ inspect_sh() {
   out SH "$d" "$a" "$tg" "$emb" "$(wc -l < "$1")"
 }
 
+# .ko yang ditanam sebagai base64 di dalam skrip (heredoc "base64 -d <<'TANDA'"): baca nama & vermagic tanpa menjalankan skrip.
+inspect_embedded() {
+  tag=$(grep -a -m1 -oE "base64 -d <<-?'?[A-Za-z0-9_]+" "$1" | sed -E "s/.*<<-?'?//")
+  [ -n "$tag" ] || return 0
+  tmp="$WORK/.pdr_emb.ko"
+  tr -d '\r' < "$1" | sed -n "/base64 -d <<.*$tag/,/^$tag\$/p" | sed '1d;$d' | base64 -d > "$tmp" 2>/dev/null
+  if [ -s "$tmp" ]; then
+    out EMBED "$(modname_of "$tmp")" "$(ko_field vermagic "$tmp")" "$(ko_field description "$tmp")"
+  fi
+  rm -f "$tmp"
+}
+
 cmd_inspect() {
   safe_name "$1"; f="$DIR/$1"
   [ -f "$f" ] || die FILE_IO "berkas tidak ada: $f"
   case "$1" in
     *.ko) inspect_ko "$f" ;;
-    *.sh) inspect_sh "$f" ;;
+    *.sh) inspect_sh "$f"; inspect_embedded "$f" ;;
   esac
   if [ -n "$2" ] && [ -f "$2" ]; then
     out PKGHINT "$(grep -aoFf "$2" "$f" 2>/dev/null | sort -u | head -n 5 | tr '\n' ' ')"

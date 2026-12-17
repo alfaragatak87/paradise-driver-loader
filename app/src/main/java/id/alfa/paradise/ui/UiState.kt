@@ -1,0 +1,38 @@
+// Keadaan layar (dibaca Compose): status root, info sistem, daftar berkas/modul, antrean, filter, tab.
+package id.alfa.paradise.ui
+
+import id.alfa.paradise.driver.ChainOffer
+import id.alfa.paradise.driver.Conflict
+import id.alfa.paradise.driver.DriverFile
+import id.alfa.paradise.driver.KMod
+import id.alfa.paradise.driver.RootStatus
+import id.alfa.paradise.driver.SysInfo
+import id.alfa.paradise.driver.paradiseLabel
+import id.alfa.paradise.ui.parts.DriverFilter
+
+data class UiState(
+    val root: RootStatus = RootStatus.CHECKING,
+    val sys: SysInfo = SysInfo(),
+    val modules: List<KMod> = emptyList(),
+    val files: List<DriverFile> = emptyList(),
+    val showAll: Boolean = false,
+    val busy: Boolean = false,
+    val conflict: Conflict? = null,
+    val chain: ChainOffer? = null,
+    val sheet: String? = null,
+    val showGuide: Boolean = false,
+    /** Berkas yang sedang diproses (hanya kartunya yang menampilkan loading). */
+    val working: String? = null,
+    /** Berkas yang menunggu giliran (tombolnya sudah ditekan saat proses lain berjalan). */
+    val queued: Set<String> = emptySet(),
+    /** Filter daftar driver dan kata cari modul: disimpan di sini supaya tidak hilang saat pindah tab. */
+    val filter: DriverFilter = DriverFilter.ALL,
+    val moduleQuery: String = "",
+    /** Tab bawah yang terbuka (0 = Beranda, 1 = Sistem); diingat supaya tampilan sama saat app dibuka lagi. */
+    val tab: Int = 0,
+) {
+    val activeDrivers: Int get() = files.count { it.active }
+
+    /** Teks status modul paradise untuk header & tab Sistem. */
+    val paradise: String get() = paradiseLabel(sys, files)
+}

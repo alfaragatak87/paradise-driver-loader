@@ -35,7 +35,8 @@ object RootDetector {
             device = dev?.let { "${it.col(0)} ${it.col(1)} (${it.col(2)})" } ?: "-",
             rom = r.first("ROM")?.col(0) ?: "-",
             selinux = r.first("SELINUX")?.col(0) ?: "-",
-            paradise = r.first("PARADISE")?.col(0) == "1",
+            paradise = r.first("PARADISE")?.col(0) ?: "none",
+            bootAt = r.first("UPTIME")?.col(0)?.toLongOrNull()?.let { System.currentTimeMillis() / 1000 - it } ?: 0,
         )
     }
 

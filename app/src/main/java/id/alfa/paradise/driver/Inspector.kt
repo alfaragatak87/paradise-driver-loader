@@ -41,11 +41,19 @@ object Inspector {
             val targets = sh.col(2).split(' ').filter { it.isNotBlank() }
             val embeds = sh.col(3) == "1"
             val haystack = (targets.joinToString(" ") + " $name").lowercase()
-            val purpose = guess(haystack) ?: if (embeds) "Pemuat modul (.ko)" else "Skrip umum"
+            val emb = r.first("EMBED")
+            val embName = emb?.col(0)?.ifBlank { null }
+            val purpose = guess(haystack) ?: when {
+                embName != null -> "Pemuat modul $embName"
+                embeds -> "Pemuat modul (.ko)"
+                else -> "Skrip umum"
+            }
             return DriverInfo(
-                description = sh.col(0), author = sh.col(1), targets = targets,
-                embedsKo = embeds, lines = sh.col(4).trim().toIntOrNull() ?: 0,
+                description = sh.col(0).ifBlank { emb?.col(2).orEmpty() }, author = sh.col(1), targets = targets,
+                embedsKo = embeds || embName != null, lines = sh.col(4).trim().toIntOrNull() ?: 0,
                 pkgHints = hints, purpose = purpose,
+                embeddedModule = embName, embeddedVermagic = emb?.col(1).orEmpty(),
+                vermagicMatch = if (emb != null) matchVermagic(emb.col(1), kernel) else VermagicMatch.UNKNOWN,
             )
         }
         return DriverInfo(pkgHints = hints, purpose = "Berkas lain")

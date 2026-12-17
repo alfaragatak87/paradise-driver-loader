@@ -46,8 +46,28 @@ data class SysInfo(
     val device: String = "-",
     val rom: String = "-",
     val selinux: String = "-",
-    val paradise: Boolean = false,
+    /** Status modul paradise: "visible" (ada di /proc/modules), "hidden" (hanya di log kernel), "none". */
+    val paradise: String = "none",
+    /** Perkiraan waktu boot (detik epoch) = waktu baca info - uptime. 0 = tidak diketahui. */
+    val bootAt: Long = 0,
 )
+
+/**
+ * Status modul paradise untuk header & tab Sistem. Sumber: /proc/modules, log kernel,
+ * atau catatan app bahwa skrip yang menanam modul itu sukses dijalankan sejak boot terakhir.
+ */
+fun paradiseLabel(sys: SysInfo, files: List<DriverFile>): String {
+    val loaders = files.filter { it.info.embeddedModule == PARADISE_MODULE }
+    return when {
+        sys.paradise == "visible" -> "aktif terpasang"
+        sys.paradise == "hidden" -> "aktif terpasang (tersembunyi dari /proc/modules)"
+        loaders.any { sys.bootAt > 0 && it.lastRun > sys.bootAt } -> "aktif terpasang (tersembunyi dari /proc/modules)"
+        loaders.any { it.lastRun == -1L } -> "mungkin aktif (dijalankan sebelum app mencatat waktu; restart HP untuk memastikan)"
+        else -> "belum terpasang"
+    }
+}
+
+const val PARADISE_MODULE = "paradise"
 
 data class KMod(val name: String, val size: Long, val refcnt: Int, val usedBy: List<String>, val state: String)
 
@@ -63,6 +83,9 @@ data class DriverInfo(
     val embedsKo: Boolean = false,
     val lines: Int = 0,
     val pkgHints: List<String> = emptyList(),
+    /** Modul .ko yang tertanam (base64) di dalam skrip .sh, bila ada. */
+    val embeddedModule: String? = null,
+    val embeddedVermagic: String = "",
     val purpose: String = "",
     val vermagicMatch: VermagicMatch = VermagicMatch.UNKNOWN,
 )

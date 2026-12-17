@@ -1,23 +1,24 @@
-// ViewModel utama: menyatukan cek root, scan, aksi driver, konflik upload, dan log untuk kedua tab.
+// Mesin app (satu per proses, dibuat di ParadiseApp): cek root, scan, aksi driver, konflik upload, log.
+// Sengaja bukan ViewModel supaya state & skrip yang jalan tetap ada walau layar ditutup lalu dibuka lagi.
 package id.alfa.paradise.ui
 
 import android.app.Application
 import android.net.Uri
-import androidx.lifecycle.AndroidViewModel
-import androidx.lifecycle.viewModelScope
-import id.alfa.paradise.driver.ChainOffer
+import android.content.Context
+import android.content.Intent
+import id.alfa.paradise.ScriptService
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import id.alfa.paradise.driver.Conflict
 import id.alfa.paradise.driver.ConflictAction
 import id.alfa.paradise.driver.ConflictKind
-import id.alfa.paradise.driver.DriverFile
 import id.alfa.paradise.driver.DriverRepo
 import id.alfa.paradise.driver.ErrStage
 import id.alfa.paradise.driver.FileStatus
 import id.alfa.paradise.driver.Installer
-import id.alfa.paradise.driver.KMod
 import id.alfa.paradise.driver.RootStatus
 import id.alfa.paradise.driver.StateStore
-import id.alfa.paradise.driver.SysInfo
 import id.alfa.paradise.driver.Uploader
 import id.alfa.paradise.log.LogBus
 import id.alfa.paradise.root.Backend
@@ -32,30 +33,9 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.io.File
 
-data class UiState(
-    val root: RootStatus = RootStatus.CHECKING,
-    val sys: SysInfo = SysInfo(),
-    val modules: List<KMod> = emptyList(),
-    val files: List<DriverFile> = emptyList(),
-    val showAll: Boolean = false,
-    val busy: Boolean = false,
-    val conflict: Conflict? = null,
-    val chain: ChainOffer? = null,
-    val sheet: String? = null,
-    val showGuide: Boolean = false,
-    /** Berkas yang sedang diproses (hanya kartunya yang menampilkan loading). */
-    val working: String? = null,
-    /** Berkas yang menunggu giliran (tombolnya sudah ditekan saat proses lain berjalan). */
-    val queued: Set<String> = emptySet(),
-    /** Filter daftar driver dan kata cari modul: disimpan di sini supaya tidak hilang saat pindah tab. */
-    val filter: DriverFilter = DriverFilter.ALL,
-    val moduleQuery: String = "",
-) {
-    val activeDrivers: Int get() = files.count { it.active }
-}
-
-class MainViewModel(app: Application) : AndroidViewModel(app) {
-    val log = LogBus()
+class Engine(private val app: Application) {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    val log = LogBus(File(app.filesDir, "log.txt"))
     private val backend = Backend(app)
     private val state = StateStore(app.filesDir)
     private val repo = DriverRepo(app, backend, state, log)
@@ -64,19 +44,26 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val installer = Installer(backend, repo, state, log, runner)
     private val uploader = Uploader(app, backend, repo, log)
     private val mutex = Mutex()
-    private val prefs = app.getSharedPreferences("ui", android.content.Context.MODE_PRIVATE)
+    private val prefs = app.getSharedPreferences("ui", Context.MODE_PRIVATE)
 
     private val _ui = MutableStateFlow(UiState())
     val ui: StateFlow<UiState> = _ui
 
     init {
-        _ui.update { it.copy(showGuide = !prefs.getBoolean(KEY_GUIDE_DONE, false)) }
+        _ui.update {
+            it.copy(
+                showGuide = !prefs.getBoolean(KEY_GUIDE_DONE, false),
+                tab = prefs.getInt(KEY_TAB, 0),
+                filter = runCatching { DriverFilter.valueOf(prefs.getString(KEY_FILTER, null)!!) }.getOrDefault(DriverFilter.ALL),
+            )
+        }
+        watchScripts()
         runCatching { state.load() }.onFailure { log.failed(ErrStage.STATE_SYNC, "state.json rusak: ${it.message}") }
         checkRoot()
     }
 
     /** Jalankan [block] satu per satu (tanpa tumpang tindih) dengan indikator sibuk. */
-    private fun task(block: suspend () -> Unit) = viewModelScope.launch {
+    private fun task(block: suspend () -> Unit) = scope.launch {
         mutex.withLock {
             _ui.update { it.copy(busy = true) }
             try { block() } finally { _ui.update { it.copy(busy = false) } }
@@ -105,8 +92,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val sys = RootDetector.parseInfo(backend.call("info"))
         _ui.update { it.copy(sys = sys) }
         log.info("root: ${sys.rootType} ${sys.rootVersion} · kernel ${sys.kernel}")
-        if (!sys.paradise) log.info("Paradise Kernel tidak terdeteksi (kernel GKI stok)")
         refresh()
+        log.info("Modul paradise: ${_ui.value.paradise}")
     }
 
     fun sync() = task { if (_ui.value.root == RootStatus.GRANTED) refresh(verbose = true) }
@@ -118,7 +105,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (verbose) log.info("sync: ${files.size} berkas, ${files.count { it.active }} driver aktif, ${mods.size} modul kernel")
     }
 
-    fun setFilter(f: DriverFilter) = _ui.update { it.copy(filter = f) }
+    fun setFilter(f: DriverFilter) { prefs.edit().putString(KEY_FILTER, f.name).apply(); _ui.update { it.copy(filter = f) } }
+    fun setTab(t: Int) { prefs.edit().putInt(KEY_TAB, t).apply(); _ui.update { it.copy(tab = t) } }
     fun setModuleQuery(q: String) = _ui.update { it.copy(moduleQuery = q) }
 
     fun setShowAll(v: Boolean) { _ui.update { it.copy(showAll = v) }; sync() }
@@ -223,21 +211,27 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Kirim jawaban ke skrip yang sedang jalan (tidak lewat antrean, karena skrip itu sendiri sedang memegang antrean). */
-    fun sendInput(text: String) = viewModelScope.launch {
+    fun sendInput(text: String) = scope.launch {
         log.cmd("> " + text.ifEmpty { "(Enter)" })
         log.partial("")
         if (!runner.send(text)) log.warn("skrip sudah selesai, jawaban tidak terkirim")
     }
 
-    fun stopScript() = viewModelScope.launch {
+    fun stopScript() = scope.launch {
         log.warn("menghentikan skrip…")
         runner.stop()
     }
 
-    /** App benar-benar ditutup: hentikan skrip interaktif supaya tidak menggantung menunggu jawaban. */
-    override fun onCleared() {
-        if (runner.active.value != null) kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch { runner.stop() }
-        super.onCleared()
+    /**
+     * Selama ada skrip yang jalan, nyalakan foreground service (notifikasi) supaya proses app
+     * tidak dimatikan sistem walau app di-swipe dari Recent; skrip & terminal tetap ada saat dibuka lagi.
+     */
+    private fun watchScripts() = scope.launch {
+        runner.active.collect { name ->
+            val intent = Intent(app, ScriptService::class.java)
+            if (name != null) app.startForegroundService(intent.putExtra(ScriptService.EXTRA_NAME, name))
+            else app.stopService(intent)
+        }
     }
 
     /** Panduan 3 langkah di Beranda: tampil sampai pengguna menutupnya sekali. */
@@ -250,5 +244,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     companion object {
         private const val KEY_GUIDE_DONE = "guide_done"
+        private const val KEY_TAB = "tab"
+        private const val KEY_FILTER = "filter"
     }
 }

@@ -47,7 +47,7 @@ import id.alfa.paradise.ui.parts.Work
 import id.alfa.paradise.ui.theme.Muted
 
 @Composable
-fun HomeScreen(vm: MainViewModel, contentPadding: PaddingValues) {
+fun HomeScreen(vm: Engine, contentPadding: PaddingValues) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val logs by vm.log.lines.collectAsStateWithLifecycle()
     val partial by vm.log.partial.collectAsStateWithLifecycle()
@@ -65,7 +65,7 @@ fun HomeScreen(vm: MainViewModel, contentPadding: PaddingValues) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
         modifier = Modifier.padding(contentPadding).imePadding(),
     ) {
-        item { Header(ui.root, ui.sys, ui.activeDrivers, ui.busy, vm::sync) }
+        item { Header(ui.root, ui.sys, ui.paradise, ui.activeDrivers, ui.busy, vm::sync) }
         item {
             if (ui.root == RootStatus.GRANTED) {
                 Button(

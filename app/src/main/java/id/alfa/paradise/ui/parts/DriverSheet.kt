@@ -94,7 +94,7 @@ private fun Summary(f: DriverFile) {
         Column(Modifier.padding(14.dp)) {
             Line(if (f.active) "● Sedang aktif" else "○ Tidak aktif", if (f.active) Ok else Muted)
             Line("${f.status.label}: ${statusHint(f.status)}", statusColor(f.status))
-            if (f.type == FileType.KO && f.status != FileStatus.DELETED) {
+            if ((f.type == FileType.KO || f.info.embeddedModule != null) && f.status != FileStatus.DELETED) {
                 val (t, c) = when (f.info.vermagicMatch) {
                     VermagicMatch.EXACT -> "✓ Dibuat untuk kernel ini" to Ok
                     VermagicMatch.COMPATIBLE -> "✓ Kemungkinan cocok (versi beda, flag sama)" to Ok
@@ -136,6 +136,7 @@ private fun Details(f: DriverFile) {
         Field("Ekspor simbol", i.exports.take(EXPORT_PREVIEW).joinToString() + more(i.exports.size))
     }
     if (f.type == FileType.SH) {
+        Field("Modul tertanam", i.embeddedModule?.let { "$it · vermagic ${i.embeddedVermagic}" }.orEmpty())
         Field("Path target", i.targets.joinToString("\n"))
         Field("Jumlah baris", i.lines.takeIf { it > 0 }?.toString().orEmpty())
         Field("Modul dari skrip", f.scriptModules.joinToString())

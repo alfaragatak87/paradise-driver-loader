@@ -41,7 +41,7 @@ import id.alfa.paradise.ui.theme.Ok
 import id.alfa.paradise.ui.theme.Warn
 
 @Composable
-fun Header(root: RootStatus, sys: SysInfo, activeDrivers: Int, busy: Boolean, onSync: () -> Unit) {
+fun Header(root: RootStatus, sys: SysInfo, paradise: String, activeDrivers: Int, busy: Boolean, onSync: () -> Unit) {
     Column(Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -54,12 +54,12 @@ fun Header(root: RootStatus, sys: SysInfo, activeDrivers: Int, busy: Boolean, on
             IconButton(onClick = onSync, enabled = !busy) { Icon(Icons.Filled.Refresh, contentDescription = "Sync") }
         }
         Spacer(Modifier.height(8.dp))
-        StatusHero(root, sys, activeDrivers)
+        StatusHero(root, sys, paradise, activeDrivers)
     }
 }
 
 @Composable
-private fun StatusHero(root: RootStatus, sys: SysInfo, activeDrivers: Int) {
+private fun StatusHero(root: RootStatus, sys: SysInfo, paradise: String, activeDrivers: Int) {
     val (title, hint, color) = when (root) {
         RootStatus.GRANTED -> Triple("Siap dipakai", "Root aktif. Pasang driver, lalu tekan Mulai.", Ok)
         RootStatus.CHECKING -> Triple("Memeriksa root…", "Tunggu sebentar.", Warn)
@@ -94,8 +94,11 @@ private fun StatusHero(root: RootStatus, sys: SysInfo, activeDrivers: Int) {
             "${sys.rootType} ${sys.rootVersion}".trim() + " · Kernel ${sys.kernel.substringBefore("-")}",
             style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.7f),
         )
-        val paradise = if (sys.paradise) "Paradise Kernel: terdeteksi" else "Paradise Kernel: tidak terdeteksi (GKI stok)"
-        Text(paradise, style = MaterialTheme.typography.bodySmall, color = if (sys.paradise) Ok else Muted)
+        Text(
+            "Modul paradise: $paradise",
+            style = MaterialTheme.typography.bodySmall,
+            color = if (paradise.startsWith("belum")) Muted else Ok,
+        )
     }
 }
 

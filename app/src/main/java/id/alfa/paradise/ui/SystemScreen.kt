@@ -33,7 +33,7 @@ import id.alfa.paradise.ui.theme.Ok
 import id.alfa.paradise.ui.theme.Muted
 
 @Composable
-fun SystemScreen(vm: MainViewModel, contentPadding: PaddingValues) {
+fun SystemScreen(vm: Engine, contentPadding: PaddingValues) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val s = ui.sys
     val query = ui.moduleQuery
@@ -55,7 +55,7 @@ fun SystemScreen(vm: MainViewModel, contentPadding: PaddingValues) {
         item {
             InfoCard("Kernel", R.drawable.ic_chip, Bolt, listOf(
                 "uname -r" to s.kernel,
-                "Paradise Kernel" to if (s.paradise) "Terdeteksi" else "Tidak terdeteksi (GKI stok)",
+                "Modul paradise" to ui.paradise,
                 "/proc/version" to s.procVersion,
             ))
         }
