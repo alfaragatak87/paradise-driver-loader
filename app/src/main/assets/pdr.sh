@@ -174,16 +174,18 @@ cmd_unload() {
 cmd_run() {
   safe_name "$1"; f="$DIR/$1"
   [ -f "$f" ] || die FILE_IO "berkas tidak ada: $f"
-  before=$(cut -d' ' -f1 /proc/modules | sort)
+  cut -d' ' -f1 /proc/modules | sort > "$WORK/.pdr_before"
   timeout "$SH_TIMEOUT" sh "$f" </dev/null >"$OUTF" 2>&1
   rc=$?
   sed "s/$ESC\[[0-9;?]*[A-Za-z]//g; s/$ESC//g" "$OUTF" | tr -d '\r' | tail -n 200 | while read -r l; do
     [ -n "$l" ] && out OUT "$l"
   done
   rm -f "$OUTF"
-  after=$(cut -d' ' -f1 /proc/modules | sort)
-  for n in $after; do echo "$before" | grep -qx "$n" || out NEWMOD "$n"; done
-  for n in $before; do echo "$after" | grep -qx "$n" || out GONEMOD "$n"; done
+  cut -d' ' -f1 /proc/modules | sort > "$WORK/.pdr_after"
+  # Satu grep per arah (dulu satu grep per modul: ~500 proses, 15+ detik).
+  grep -vxFf "$WORK/.pdr_before" "$WORK/.pdr_after" | while read -r n; do out NEWMOD "$n"; done
+  grep -vxFf "$WORK/.pdr_after" "$WORK/.pdr_before" | while read -r n; do out GONEMOD "$n"; done
+  rm -f "$WORK/.pdr_before" "$WORK/.pdr_after"
   out RC "$rc"
   [ "$rc" = 124 ] && die SCRIPT_EXEC "timeout ${SH_TIMEOUT} detik: sh $1" "$rc"
   [ "$rc" = 0 ] || die SCRIPT_EXEC "sh $1 keluar dengan kode $rc" "$rc"
