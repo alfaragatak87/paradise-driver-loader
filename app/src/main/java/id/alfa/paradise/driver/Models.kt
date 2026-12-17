@@ -80,6 +80,8 @@ data class DriverFile(
     val info: DriverInfo,
     val active: Boolean,
     val scriptModules: List<String> = emptyList(),
+    /** Skrip sudah sukses dijalankan untuk isi berkas ini (detik epoch, -1 = sukses tapi jam tidak tercatat, 0 = belum). */
+    val lastRun: Long = 0,
 ) {
     val summary: String
         get() = listOf(info.purpose, info.description.ifBlank { null }, origin)

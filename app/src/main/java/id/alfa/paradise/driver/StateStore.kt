@@ -17,6 +17,8 @@ data class StateEntry(
     val lastResult: String? = null,
     val lastErrorStage: String? = null,
     val scriptModules: List<String> = emptyList(),
+    /** Waktu (detik epoch) skrip terakhir sukses dijalankan; 0 = belum pernah/tidak diketahui. */
+    val lastRunAt: Long = 0,
 )
 
 data class Chain(val name: String, val order: List<String>)
@@ -77,6 +79,7 @@ class StateStore(dir: File) {
         lastResult = o.optStringOrNull("lastResult"),
         lastErrorStage = o.optStringOrNull("lastErrorStage"),
         scriptModules = o.optJSONArray("scriptModules")?.toList() ?: emptyList(),
+        lastRunAt = o.optLong("lastRunAt"),
     )
 
     private fun jsonOf(e: StateEntry) = JSONObject()
@@ -87,6 +90,7 @@ class StateStore(dir: File) {
         .put("lastResult", e.lastResult ?: JSONObject.NULL)
         .put("lastErrorStage", e.lastErrorStage ?: JSONObject.NULL)
         .put("scriptModules", JSONArray(e.scriptModules))
+        .put("lastRunAt", e.lastRunAt)
 
     private fun JSONObject.optStringOrNull(k: String) = if (isNull(k)) null else optString(k).ifBlank { null }
     private fun JSONArray.toList() = (0 until length()).map { getString(it) }

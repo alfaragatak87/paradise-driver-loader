@@ -59,6 +59,7 @@ Arti badge di kartu:
 | Badge | Arti |
 |---|---|
 | AKTIF | Driver sedang jalan |
+| DIJALANKAN | Skrip sudah sukses dijalankan (tombol jadi **Lagi** untuk menjalankan ulang) |
 | BARU | Berkas baru, belum pernah dibuka atau dijalankan |
 | DIGANTI | Isi berkas berubah sejak terakhir dicek |
 | TIDAK BERUBAH | Sama seperti terakhir dicek |

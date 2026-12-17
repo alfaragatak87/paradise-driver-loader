@@ -103,6 +103,16 @@ private fun Summary(f: DriverFile) {
                 Line(t, c)
             }
             if (f.info.embedsKo) Line("Skrip ini memuat modul kernel (.ko) saat dijalankan", Warn)
+            if (f.lastRun != 0L && !f.active) {
+                Line("✓ Sudah dijalankan (exit code 0). Skrip tidak punya status 'aktif' sendiri.", Ok)
+                if (f.info.embedsKo && f.scriptModules.isEmpty()) {
+                    Line(
+                        "Modul yang dimuat skrip ini tidak terlihat di /proc/modules (bisa jadi disembunyikan), " +
+                            "jadi app tidak bisa memastikan masih jalan atau menghentikannya. Restart HP untuk mematikannya.",
+                        Warn,
+                    )
+                }
+            }
             Line("Asal: ${f.origin}", Muted)
         }
     }

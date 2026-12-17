@@ -55,6 +55,7 @@ class DriverRepo(
                 origin = Inspector.origin(entry, sha, owner), owner = owner, info = info,
                 active = info.moduleName?.let { it in live } ?: scriptMods.any { it in live },
                 scriptModules = scriptMods,
+                lastRun = lastRunOf(entry, sha),
             )
         }
         val names = found.map { it.name }.toSet()
@@ -103,8 +104,17 @@ class DriverRepo(
             lastAction = action ?: old?.lastAction, lastResult = result ?: old?.lastResult,
             lastErrorStage = stage?.name ?: if (result == "SUCCESS") null else old?.lastErrorStage,
             scriptModules = scriptModules ?: old?.scriptModules.orEmpty(),
+            lastRunAt = if (action == "run" && result == "SUCCESS") System.currentTimeMillis() / 1000 else old?.lastRunAt ?: 0,
         ))
         persist()
+    }
+
+    /** Skrip yang terakhir sukses dijalankan untuk isi yang sama (sha256 cocok). */
+    private fun lastRunOf(e: StateEntry?, sha: String): Long = when {
+        e == null || e.sha256 != sha -> 0
+        e.lastAction != "run" || e.lastResult != "SUCCESS" -> 0
+        e.lastRunAt > 0 -> e.lastRunAt
+        else -> -1
     }
 
     fun forget(name: String) { state.remove(name); persist() }

@@ -84,7 +84,12 @@ fun DriverCard(f: DriverFile, work: Work, onOpen: () -> Unit, onToggle: () -> Un
             Column(Modifier.weight(1f).padding(start = 12.dp)) {
                 Text(f.name, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 3.dp)) {
-                    SmallBadge(if (f.active) "AKTIF" else f.status.label, if (f.active) Ok else statusColor(f.status))
+                    val (badge, color) = when {
+                        f.active -> "AKTIF" to Ok
+                        f.lastRun != 0L -> "DIJALANKAN" to Ok
+                        else -> f.status.label to statusColor(f.status)
+                    }
+                    SmallBadge(badge, color)
                     Spacer(Modifier.width(6.dp))
                     Text(
                         summaryLine(f), style = MaterialTheme.typography.bodySmall, color = Muted,
@@ -100,9 +105,16 @@ fun DriverCard(f: DriverFile, work: Work, onOpen: () -> Unit, onToggle: () -> Un
 
 private fun summaryLine(f: DriverFile): String {
     val warn = if (f.info.vermagicMatch == VermagicMatch.MISMATCH) "⚠ kernel beda · " else ""
-    val ready = if (!f.active && f.status != FileStatus.DELETED && f.type != FileType.OTHER) "siap dimulai · " else ""
+    val ready = when {
+        f.active || f.status == FileStatus.DELETED || f.type == FileType.OTHER -> ""
+        f.lastRun > 0 -> "jalan ${HOUR.format(java.util.Date(f.lastRun * 1000))} · "
+        f.lastRun == -1L -> "sudah dijalankan · "
+        else -> "siap dimulai · "
+    }
     return warn + ready + f.summary
 }
+
+private val HOUR = java.text.SimpleDateFormat("HH:mm", java.util.Locale.US)
 
 @Composable
 fun SmallBadge(text: String, color: Color) {
@@ -134,7 +146,7 @@ fun ActionButton(f: DriverFile, work: Work, onToggle: () -> Unit, modifier: Modi
         }
         else -> Button(onClick = onToggle, contentPadding = pad, modifier = modifier) {
             Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
-            Text(" Mulai")
+            Text(if (f.lastRun != 0L) " Lagi" else " Mulai")
         }
     }
 }
