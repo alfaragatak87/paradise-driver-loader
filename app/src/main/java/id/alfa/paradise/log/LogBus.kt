@@ -2,7 +2,9 @@
 package id.alfa.paradise.log
 
 import id.alfa.paradise.driver.ErrStage
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import java.text.SimpleDateFormat
@@ -19,10 +21,15 @@ class LogBus {
     private val fmt = SimpleDateFormat("HH:mm:ss", Locale.US)
     private val _lines = MutableStateFlow<List<LogLine>>(emptyList())
     val lines: StateFlow<List<LogLine>> = _lines
+    private val _results = MutableSharedFlow<LogLine>(extraBufferCapacity = 8)
+
+    /** Hanya [SUCCESS]/[FAILED]: dipakai notifikasi singkat (snackbar) di layar. */
+    val results: SharedFlow<LogLine> = _results
 
     fun add(level: Level, text: String) {
         val line = LogLine(fmt.format(Date()), level, text)
         _lines.update { (it + line).takeLast(MAX_LINES) }
+        if (level == Level.SUCCESS || level == Level.FAILED) _results.tryEmit(line)
     }
 
     fun info(t: String) = add(Level.INFO, t)

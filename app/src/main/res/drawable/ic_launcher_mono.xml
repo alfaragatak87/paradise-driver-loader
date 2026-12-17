@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Versi satu warna untuk ikon bertema (Android 13+). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="4" android:strokeLineCap="round"
+        android:pathData="M44,27V33M54,27V33M64,27V33M44,75V81M54,75V81M64,75V81M27,44H33M27,54H33M27,64H33M75,44H81M75,54H81M75,64H81" />
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="4"
+        android:pathData="M43,35H65A8,8 0,0 1,73 43V65A8,8 0,0 1,65 73H43A8,8 0,0 1,35 65V43A8,8 0,0 1,43 35Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M57.5,40L45,56.5H53L50,68L63,51.5H55Z" />
+</vector>

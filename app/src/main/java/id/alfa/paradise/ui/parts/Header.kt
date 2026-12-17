@@ -1,13 +1,17 @@
-// Header Beranda: judul, ikon Sync, badge Root Aktif (kiri) & Driver Aktif (kanan), ringkasan perangkat + Paradise Kernel.
+// Header Beranda: judul + Sync, kartu status besar (Siap / Butuh izin root), badge Root Aktif & Driver Aktif, info perangkat.
 package id.alfa.paradise.ui.parts
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
@@ -20,12 +24,18 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import id.alfa.paradise.R
 import id.alfa.paradise.driver.RootStatus
 import id.alfa.paradise.driver.SysInfo
 import id.alfa.paradise.ui.theme.Bad
+import id.alfa.paradise.ui.theme.BrandDeep
+import id.alfa.paradise.ui.theme.BrandViolet
 import id.alfa.paradise.ui.theme.Muted
 import id.alfa.paradise.ui.theme.Ok
 import id.alfa.paradise.ui.theme.Warn
@@ -36,26 +46,54 @@ fun Header(root: RootStatus, sys: SysInfo, activeDrivers: Int, busy: Boolean, on
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 "Paradise Driver Loader",
-                style = MaterialTheme.typography.headlineSmall,
+                style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.weight(1f),
             )
-            if (busy) CircularProgressIndicator(Modifier.padding(end = 8.dp).height(20.dp), strokeWidth = 2.dp)
+            if (busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
             IconButton(onClick = onSync, enabled = !busy) { Icon(Icons.Filled.Refresh, contentDescription = "Sync") }
         }
         Spacer(Modifier.height(8.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            val rootColor = when (root) {
-                RootStatus.GRANTED -> Ok
-                RootStatus.CHECKING -> Warn
-                else -> Bad
+        StatusHero(root, sys, activeDrivers)
+    }
+}
+
+@Composable
+private fun StatusHero(root: RootStatus, sys: SysInfo, activeDrivers: Int) {
+    val (title, hint, color) = when (root) {
+        RootStatus.GRANTED -> Triple("Siap dipakai", "Root aktif. Pilih driver lalu tekan Pasang.", Ok)
+        RootStatus.CHECKING -> Triple("Memeriksa root…", "Tunggu sebentar.", Warn)
+        RootStatus.DENIED -> Triple("Izin root ditolak", "Izinkan app ini di manager root, lalu Cek Ulang.", Bad)
+        RootStatus.NO_ROOT -> Triple("Butuh izin root", "Buka manager KernelSU/Magisk, izinkan app ini.", Bad)
+    }
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
+            .background(Brush.linearGradient(listOf(BrandViolet, BrandDeep)))
+            .padding(18.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier.size(48.dp).clip(CircleShape).background(color.copy(alpha = 0.18f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(painterResource(R.drawable.ic_chip), contentDescription = null, tint = color)
             }
-            Pill(root.label, rootColor)
-            Pill("Driver Aktif: $activeDrivers", if (activeDrivers > 0) Ok else Muted)
+            Column(Modifier.padding(start = 14.dp)) {
+                Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Color.White)
+                Text(hint, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.75f))
+            }
         }
-        Spacer(Modifier.height(10.dp))
-        Text("${sys.device} · Android ${sys.android} (SDK ${sys.sdk})", style = MaterialTheme.typography.bodyMedium)
-        Text("Kernel ${sys.kernel}", style = MaterialTheme.typography.bodySmall, color = Muted)
+        Spacer(Modifier.height(14.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Pill(if (root == RootStatus.GRANTED) "● Root Aktif" else "○ ${root.label}", color)
+            Pill("Driver Aktif: $activeDrivers", if (activeDrivers > 0) Ok else Color.White.copy(alpha = 0.7f))
+        }
+        Spacer(Modifier.height(12.dp))
+        Text("${sys.device} · Android ${sys.android}", style = MaterialTheme.typography.bodyMedium, color = Color.White)
+        Text(
+            "${sys.rootType} ${sys.rootVersion}".trim() + " · Kernel ${sys.kernel.substringBefore("-")}",
+            style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.7f),
+        )
         val paradise = if (sys.paradise) "Paradise Kernel: terdeteksi" else "Paradise Kernel: tidak terdeteksi (GKI stok)"
         Text(paradise, style = MaterialTheme.typography.bodySmall, color = if (sys.paradise) Ok else Muted)
     }
@@ -69,5 +107,16 @@ fun Pill(text: String, color: Color) {
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
             style = MaterialTheme.typography.labelLarge,
         )
+    }
+}
+
+/** Lingkaran ikon jenis berkas (.ko chip, .sh terminal, lainnya berkas). */
+@Composable
+fun TypeBadge(icon: Int, tint: Color, size: Int = 44) {
+    Box(
+        Modifier.size(size.dp).clip(CircleShape).background(tint.copy(alpha = 0.16f)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(painterResource(icon), contentDescription = null, tint = tint, modifier = Modifier.size((size / 2).dp))
     }
 }

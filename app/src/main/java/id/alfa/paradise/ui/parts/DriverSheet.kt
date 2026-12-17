@@ -1,4 +1,4 @@
-// Bottom Sheet detail driver: hasil auto-inspector lengkap + tombol Pasang/Lepas, Hapus, dan Lupakan.
+// Bottom Sheet detail driver: ringkasan mudah dibaca, detail teknis hasil auto-inspector, tombol Pasang/Lepas, Hapus (dengan konfirmasi), Lupakan.
 package id.alfa.paradise.ui.parts
 
 import androidx.compose.foundation.layout.Arrangement
@@ -9,14 +9,22 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -27,6 +35,8 @@ import id.alfa.paradise.driver.FileType
 import id.alfa.paradise.driver.VermagicMatch
 import id.alfa.paradise.ui.theme.Bad
 import id.alfa.paradise.ui.theme.Muted
+import id.alfa.paradise.ui.theme.Ok
+import id.alfa.paradise.ui.theme.Warn
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -41,41 +51,85 @@ fun DriverSheet(
     onDelete: () -> Unit,
     onForget: () -> Unit,
 ) {
+    var confirm by remember { mutableStateOf(false) }
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp).verticalScroll(rememberScrollState())) {
-            Text(f.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 8.dp)) {
-                Pill(f.status.label, statusColor(f.status))
-                ActiveDot(f.active)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TypeBadge(typeIcon(f.type), typeTint(f), size = 52)
+                Column(Modifier.padding(start = 14.dp)) {
+                    Text(f.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Text(f.info.purpose, color = Muted)
+                }
             }
+            Summary(f)
+            Actions(f, busy, onToggle, { confirm = true }, onForget)
+            Text(toggleHint(f), style = MaterialTheme.typography.bodySmall, color = Muted, modifier = Modifier.padding(top = 8.dp))
+            Text("Detail teknis", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 20.dp, bottom = 4.dp))
             SelectionContainer { Column { Details(f) } }
-            HorizontalDivider(Modifier.padding(vertical = 12.dp))
-            Actions(f, busy, onToggle, onDelete, onForget)
+        }
+    }
+    if (confirm) {
+        AlertDialog(
+            onDismissRequest = { confirm = false },
+            title = { Text("Hapus ${f.name}?") },
+            text = {
+                Text(
+                    "Berkas dihapus permanen dari /data/local/tmp" +
+                        (if (f.active) " dan modulnya dilepas dulu." else ".") + " Tidak bisa dibatalkan.",
+                )
+            },
+            confirmButton = { TextButton(onClick = { confirm = false; onDelete() }) { Text("Hapus", color = Bad) } },
+            dismissButton = { TextButton(onClick = { confirm = false }) { Text("Batal") } },
+        )
+    }
+}
+
+/** Kartu ringkasan: status aktif, arti badge status, dan kecocokan kernel dalam bahasa sehari-hari. */
+@Composable
+private fun Summary(f: DriverFile) {
+    Card(
+        Modifier.fillMaxWidth().padding(vertical = 14.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+    ) {
+        Column(Modifier.padding(14.dp)) {
+            Line(if (f.active) "● Sedang aktif" else "○ Tidak aktif", if (f.active) Ok else Muted)
+            Line("${f.status.label}: ${statusHint(f.status)}", statusColor(f.status))
+            if (f.type == FileType.KO) {
+                val (t, c) = when (f.info.vermagicMatch) {
+                    VermagicMatch.EXACT -> "✓ Dibuat untuk kernel ini" to Ok
+                    VermagicMatch.COMPATIBLE -> "✓ Kemungkinan cocok (versi beda, flag sama)" to Ok
+                    VermagicMatch.MISMATCH -> "✗ Dibuat untuk kernel lain, kemungkinan ditolak" to Bad
+                    VermagicMatch.UNKNOWN -> "? Tidak ada info kernel di berkas" to Warn
+                }
+                Line(t, c)
+            }
+            if (f.info.embedsKo) Line("Skrip ini memuat modul kernel (.ko) saat dijalankan", Warn)
+            Line("Asal: ${f.origin}", Muted)
         }
     }
 }
 
 @Composable
+private fun Line(text: String, color: androidx.compose.ui.graphics.Color) =
+    Text(text, color = color, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = 2.dp))
+
+@Composable
 private fun Details(f: DriverFile) {
     val i = f.info
-    Field("Kegunaan", i.purpose)
     Field("Deskripsi", i.description)
     Field("Author", i.author)
     if (f.type == FileType.KO) {
         Field("Nama modul", i.moduleName.orEmpty())
         Field("Depends", i.depends.joinToString())
         Field("Vermagic", i.vermagic)
-        Field("Cocok kernel?", i.vermagicMatch.label, bad = i.vermagicMatch == VermagicMatch.MISMATCH)
         Field("Lisensi", i.license)
         Field("Ekspor simbol", i.exports.take(EXPORT_PREVIEW).joinToString() + more(i.exports.size))
     }
     if (f.type == FileType.SH) {
         Field("Path target", i.targets.joinToString("\n"))
-        Field("Muat .ko?", if (i.embedsKo) "Ya (insmod / .ko tertanam)" else "Tidak")
         Field("Jumlah baris", i.lines.takeIf { it > 0 }?.toString().orEmpty())
         Field("Modul dari skrip", f.scriptModules.joinToString())
     }
-    Field("Asal", f.origin)
     Field("Pemilik (uid)", if (f.uid >= 0) "${f.owner} (${f.uid})" else "-")
     Field("Jejak paket", i.pkgHints.joinToString())
     Field("Ukuran", "${f.size} byte")
@@ -87,31 +141,37 @@ private fun Details(f: DriverFile) {
 private fun Actions(f: DriverFile, busy: Boolean, onToggle: () -> Unit, onDelete: () -> Unit, onForget: () -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
         if (f.type != FileType.OTHER && (f.status != FileStatus.DELETED || f.active)) {
-            Button(onClick = onToggle, enabled = !busy) { Text(if (f.active) "Lepas" else "Pasang") }
+            Button(onClick = onToggle, enabled = !busy, modifier = Modifier.weight(1f)) {
+                Text(if (f.active) "Lepas" else "Pasang")
+            }
         }
         if (f.status == FileStatus.DELETED) {
-            OutlinedButton(onClick = onForget, enabled = !busy) { Text("Lupakan") }
+            OutlinedButton(onClick = onForget, enabled = !busy, modifier = Modifier.weight(1f)) { Text("Lupakan") }
         } else {
-            OutlinedButton(onClick = onDelete, enabled = !busy) { Text("Hapus", color = Bad) }
+            OutlinedButton(onClick = onDelete, enabled = !busy, modifier = Modifier.weight(1f)) { Text("Hapus", color = Bad) }
         }
     }
 }
 
 @Composable
-private fun Field(label: String, value: String, bad: Boolean = false, mono: Boolean = false) {
+private fun Field(label: String, value: String, mono: Boolean = false) {
     if (value.isBlank()) return
     Column(Modifier.padding(vertical = 4.dp)) {
         Text(label, style = MaterialTheme.typography.labelMedium, color = Muted)
-        Text(
-            value,
-            style = MaterialTheme.typography.bodyMedium,
-            color = if (bad) Bad else MaterialTheme.colorScheme.onSurface,
-            fontFamily = if (mono) FontFamily.Monospace else null,
-        )
+        Text(value, style = MaterialTheme.typography.bodyMedium, fontFamily = if (mono) FontFamily.Monospace else null)
     }
+}
+
+/** Menjelaskan beda Lepas (matikan) dan Hapus (buang berkas). */
+private fun toggleHint(f: DriverFile): String = when {
+    f.type == FileType.KO -> "Lepas hanya mematikan driver (rmmod). Berkas tetap ada dan bisa dipasang lagi. Hapus = buang berkas."
+    f.type == FileType.SH && (f.info.embedsKo || f.scriptModules.isNotEmpty()) ->
+        "Lepas mematikan modul yang dimuat skrip ini. Berkas skrip tetap ada. Hapus = buang berkas."
+    f.type == FileType.SH -> "Skrip biasa hanya dijalankan sekali, tidak bisa dimatikan. Hapus = buang berkas."
+    else -> "Berkas ini tidak bisa dipasang."
 }
 
 private fun more(n: Int) = if (n > EXPORT_PREVIEW) " … (+${n - EXPORT_PREVIEW})" else ""
 
 private const val EXPORT_PREVIEW = 20
-private val DATE = SimpleDateFormat("dd MMM yyyy HH:mm", Locale("id"))
+private val DATE = SimpleDateFormat("dd MMM yyyy HH:mm", Locale.forLanguageTag("id"))

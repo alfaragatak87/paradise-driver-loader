@@ -40,6 +40,7 @@ data class UiState(
     val conflict: Conflict? = null,
     val chain: ChainOffer? = null,
     val sheet: String? = null,
+    val showGuide: Boolean = false,
 ) {
     val activeDrivers: Int get() = files.count { it.active }
 }
@@ -52,11 +53,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val installer = Installer(backend, repo, state, log)
     private val uploader = Uploader(app, backend, repo, log)
     private val mutex = Mutex()
+    private val prefs = app.getSharedPreferences("ui", android.content.Context.MODE_PRIVATE)
 
     private val _ui = MutableStateFlow(UiState())
     val ui: StateFlow<UiState> = _ui
 
     init {
+        _ui.update { it.copy(showGuide = !prefs.getBoolean(KEY_GUIDE_DONE, false)) }
         runCatching { state.load() }.onFailure { log.failed(ErrStage.STATE_SYNC, "state.json rusak: ${it.message}") }
         checkRoot()
     }
@@ -189,5 +192,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun dismissConflict() = resolve(ConflictAction.CANCEL)
 
+    /** Panduan 3 langkah di Beranda: tampil sampai pengguna menutupnya sekali. */
+    fun dismissGuide() {
+        prefs.edit().putBoolean(KEY_GUIDE_DONE, true).apply()
+        _ui.update { it.copy(showGuide = false) }
+    }
+
     private fun file(name: String) = _ui.value.files.firstOrNull { it.name == name }
+
+    companion object {
+        private const val KEY_GUIDE_DONE = "guide_done"
+    }
 }

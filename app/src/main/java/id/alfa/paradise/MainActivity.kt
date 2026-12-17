@@ -1,4 +1,4 @@
-// Activity tunggal: tema Material You gelap + 2 tab bawah (Beranda, Sistem). Scan ulang otomatis saat app kembali dibuka.
+// Activity tunggal: tema Material You gelap + 2 tab bawah (Beranda, Sistem) + snackbar hasil. Scan ulang saat app kembali dibuka.
 package id.alfa.paradise
 
 import android.os.Bundle
@@ -13,11 +13,17 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import id.alfa.paradise.log.Level
+import kotlinx.coroutines.flow.collectLatest
 import id.alfa.paradise.ui.HomeScreen
 import id.alfa.paradise.ui.MainViewModel
 import id.alfa.paradise.ui.SystemScreen
@@ -33,7 +39,15 @@ class MainActivity : ComponentActivity() {
         setContent {
             ParadiseTheme {
                 var tab by rememberSaveable { mutableIntStateOf(0) }
+                val snack = remember { SnackbarHostState() }
+                LaunchedEffect(Unit) {
+                    vm.log.results.collectLatest { r ->
+                        val mark = if (r.level == Level.SUCCESS) "✓ Berhasil" else "✗ Gagal"
+                        snack.showSnackbar("$mark: ${r.text.take(SNACK_MAX)}")
+                    }
+                }
                 Scaffold(
+                    snackbarHost = { SnackbarHost(snack) },
                     bottomBar = {
                         NavigationBar {
                             NavigationBarItem(
@@ -57,5 +71,9 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         if (firstResume) firstResume = false else vm.sync()
+    }
+
+    private companion object {
+        const val SNACK_MAX = 90
     }
 }

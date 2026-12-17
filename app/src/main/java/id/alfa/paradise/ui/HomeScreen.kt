@@ -1,4 +1,4 @@
-// Tab Beranda: header, tombol Upload & Pasang, banner konflik, kotak log, daftar Driver Terpasang, bottom sheet & dialog berurutan.
+// Tab Beranda: header status, tombol Upload & Pasang, panduan, banner konflik, kotak log, filter + daftar Driver Terpasang.
 package id.alfa.paradise.ui
 
 import android.content.ClipData
@@ -24,16 +24,24 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import id.alfa.paradise.driver.ChainOffer
+import id.alfa.paradise.driver.DriverFile
+import id.alfa.paradise.driver.FileStatus
 import id.alfa.paradise.driver.RootStatus
 import id.alfa.paradise.ui.parts.ConflictBanner
 import id.alfa.paradise.ui.parts.DriverCard
+import id.alfa.paradise.ui.parts.DriverFilter
 import id.alfa.paradise.ui.parts.DriverSheet
+import id.alfa.paradise.ui.parts.FilterRow
+import id.alfa.paradise.ui.parts.GuideCard
 import id.alfa.paradise.ui.parts.Header
 import id.alfa.paradise.ui.parts.LogBox
 import id.alfa.paradise.ui.theme.Muted
@@ -43,6 +51,9 @@ fun HomeScreen(vm: MainViewModel, contentPadding: PaddingValues) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val logs by vm.log.lines.collectAsStateWithLifecycle()
     val ctx = LocalContext.current
+    var filter by rememberSaveable { mutableStateOf(DriverFilter.ALL) }
+    val shown = ui.files.filter(filter.keep)
+        .sortedWith(compareByDescending<DriverFile> { it.active }.thenBy { it.status == FileStatus.DELETED })
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let(vm::upload)
     }
@@ -68,15 +79,17 @@ fun HomeScreen(vm: MainViewModel, contentPadding: PaddingValues) {
                 }
             }
         }
+        if (ui.showGuide) item { GuideCard(vm::dismissGuide) }
         ui.conflict?.let { c -> item { ConflictBanner(c, !ui.busy, vm::resolve) } }
         item { LogBox(logs, vm.log::clear) { copy(ctx, vm.log.text()) } }
         item {
             Text("Driver Terpasang", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         }
-        if (ui.files.isEmpty()) {
-            item { Text("Belum ada .ko/.sh di /data/local/tmp", color = Muted) }
+        item { FilterRow(ui.files, filter) { filter = it } }
+        if (shown.isEmpty()) {
+            item { EmptyHint(filter) }
         }
-        items(ui.files, key = { it.name + it.status }) { f ->
+        items(shown, key = { it.name + it.status }) { f ->
             DriverCard(f, ui.busy, onOpen = { vm.openSheet(f.name) }, onToggle = { vm.toggle(f.name) })
         }
     }
@@ -104,6 +117,15 @@ private fun ChainDialog(offer: ChainOffer, onAccept: () -> Unit, onDismiss: () -
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Batal") } },
     )
+}
+
+@Composable
+private fun EmptyHint(filter: DriverFilter) {
+    val text = when (filter) {
+        DriverFilter.ACTIVE -> "Belum ada driver aktif. Tekan Pasang di salah satu kartu."
+        else -> "Belum ada berkas di sini. Tekan Upload & Pasang Driver, atau taruh .ko/.sh di /data/local/tmp."
+    }
+    Text(text, color = Muted, style = MaterialTheme.typography.bodyMedium)
 }
 
 private fun copy(ctx: Context, text: String) {

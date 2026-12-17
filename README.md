@@ -8,7 +8,11 @@ Backend root: **Paradise Driver Root** (`pdr.sh`).
 - Scan dinamis `/data/local/tmp` (otomatis saat app dibuka kembali, atau ikon Sync) dengan status BARU / DIGANTI / TIDAK BERUBAH / DIHAPUS dari `state.json` (SHA-256).
 - Auto-inspector: modinfo `.ko` (description, author, depends, vermagic, ekspor simbol), header & path target `.sh`, asal berkas (UID → paket), jejak nama paket.
 - Pasang/Lepas terverifikasi, Pasang/Lepas Berurutan (depends, Unknown symbol, Used by), banner konflik saat upload.
-- Kotak log terminal dengan Clear & Copy; tab Sistem berisi info root, kernel, Android, dan `/proc/modules`.
+- Kotak log terminal dengan Perbesar, Clear & Copy; notifikasi singkat ✓/✗ untuk tiap hasil Pasang/Lepas.
+- **Pasang = nyalakan, Lepas = matikan** (berkas tetap ada, bisa dinyalakan lagi). Membuang berkas hanya lewat Hapus di detail (dengan konfirmasi).
+- Tampilan: kartu status besar, panduan 3 langkah (bisa ditutup), filter Semua/Aktif/.ko/.sh, ikon jenis berkas, penjelasan status dalam bahasa sehari-hari.
+- Tab Sistem: info root, kernel, Android, dan `/proc/modules` yang bisa dicari.
+- Ikon app: chip putih + petir kuning di latar ungu (adaptive + ikon bertema Android 13+).
 
 ## Menjalankan
 1. Build: lihat `AGENTS.md` bagian Perintah. APK: `app/build/outputs/apk/debug/app-debug.apk` (salinan di `releases/android/`).
