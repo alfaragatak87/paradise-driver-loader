@@ -21,6 +21,7 @@ import id.alfa.paradise.driver.FileStatus
 import id.alfa.paradise.driver.Installer
 import id.alfa.paradise.driver.RootStatus
 import id.alfa.paradise.driver.StateStore
+import id.alfa.paradise.driver.SysInfo
 import id.alfa.paradise.driver.Uploader
 import id.alfa.paradise.log.LogBus
 import id.alfa.paradise.root.Backend
@@ -62,6 +63,12 @@ class Engine(private val app: Application) {
             it.copy(
                 showGuide = !prefs.getBoolean(KEY_GUIDE_DONE, false),
                 tab = prefs.getInt(KEY_TAB, 0),
+                // Info dasar dari Android (tanpa root) supaya kartu status tidak kosong sebelum izin su diberikan.
+                sys = SysInfo(
+                    device = "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL} (${android.os.Build.DEVICE})",
+                    android = android.os.Build.VERSION.RELEASE, sdk = android.os.Build.VERSION.SDK_INT.toString(),
+                    kernel = System.getProperty("os.version").orEmpty(),
+                ),
                 appVersion = runCatching { app.packageManager.getPackageInfo(app.packageName, 0).versionName }.getOrNull().orEmpty(),
                 filter = runCatching { DriverFilter.valueOf(prefs.getString(KEY_FILTER, null)!!) }.getOrDefault(DriverFilter.ALL),
             )
@@ -94,16 +101,23 @@ class Engine(private val app: Application) {
         val (status, msg) = RootDetector.checkSu()
         _ui.update { it.copy(root = status) }
         if (status != RootStatus.GRANTED) {
+            val manager = rootManagerName()
+            _ui.update { it.copy(rootManager = manager) }
             log.failed(ErrStage.ROOT_SU, msg)
+            log.info(
+                if (manager != null) t("Root terdeteksi: $manager, tapi izin su belum diberikan ke app ini.", "Root detected: $manager, but su has not been granted to this app.")
+                else t("HP belum di-root: tidak ada su maupun app manager root.", "The phone is not rooted: no su and no root manager app."),
+            )
             return@task
         }
+        _ui.update { it.copy(rootManager = null) }
         log.info(msg)
         val sys = RootDetector.parseInfo(backend.call("info"))
         _ui.update { it.copy(sys = sys) }
         log.info("root: ${sys.rootType} ${sys.rootVersion} · kernel ${sys.kernel}")
         refresh()
         checkUpdate(force = true)
-        log.info(t("Modul paradise: ${_ui.value.paradise}", "paradise module: ${_ui.value.paradise}"))
+        log.info(t("Driver berjalan: ${_ui.value.running}", "Running: ${_ui.value.running}"))
     }
 
     /**
@@ -167,6 +181,39 @@ class Engine(private val app: Application) {
         }
     }
 
+    /** Unduh zip modul root dari GitHub lalu pasang lewat manager root (ksud / magisk / apd). */
+    fun installModule() {
+        if (_ui.value.root != RootStatus.GRANTED || _ui.value.moduleInstall in 0..100 || _ui.value.moduleInstall == -1) return
+        scope.launch {
+            val url = Updater.moduleUrl(_ui.value.appVersion)
+            val zip = File(app.cacheDir, "module.zip")
+            log.cmd(t("unduh modul root", "download root module") + " ($url)")
+            _ui.update { it.copy(moduleInstall = 0) }
+            var ok = Updater.download(url, zip) { p -> _ui.update { it.copy(moduleInstall = p) } }
+            if (!ok) ok = backend.call("fetch", url, zip.absolutePath, timeoutMs = FETCH_MS).ok
+            if (!ok) {
+                _ui.update { it.copy(moduleInstall = null) }
+                log.failed(ErrStage.FILE_IO, t("unduh modul gagal", "module download failed")); return@launch
+            }
+            _ui.update { it.copy(moduleInstall = -1) }
+            val r = backend.call("modinstall", zip.absolutePath, timeoutMs = FETCH_MS)
+            r.all("OUT").forEach { log.info("│ ${it.col(0)}") }
+            if (r.ok) {
+                log.success(t("Modul Paradise Driver Root terpasang. Restart HP untuk mengaktifkan.", "Paradise Driver Root module installed. Restart the phone to activate it."))
+                _ui.update { it.copy(moduleInstall = 101) }
+                refresh()
+            } else {
+                _ui.update { it.copy(moduleInstall = null) }
+                log.failed(ErrStage.FILE_IO, r.error?.col(1) ?: t("pasang modul gagal", "module install failed"))
+            }
+        }
+    }
+
+    fun hideModuleHint() = _ui.update { it.copy(moduleHintHidden = true) }
+
+    /** Restart HP setelah pasang modul (tanpa dialog driver tersembunyi). */
+    fun rebootForModule() = rebootPhone()
+
     fun dismissReboot() = _ui.update { it.copy(confirmReboot = false) }
 
     /** Restart HP lewat su: satu-satunya cara menghentikan driver yang tersembunyi dari /proc/modules. */
@@ -174,6 +221,35 @@ class Engine(private val app: Application) {
         _ui.update { it.copy(confirmReboot = false) }
         log.warn(t("restart HP…", "restarting phone…"))
         scope.launch { RootShell.run("svc power reboot || reboot", RootShell.CHECK_TIMEOUT_MS) }
+    }
+
+    /**
+     * Cari app manager root terpasang (paket umum, atau label berisi KernelSU/Magisk/APatch karena manager
+     * sering memakai nama paket acak). Output: Intent pembuka, atau null bila tidak ditemukan.
+     */
+    fun rootManagerIntent(): Intent? {
+        val pm = app.packageManager
+        val known = listOf("com.rifsxd.ksunext", "me.weishu.kernelsu", "com.topjohnwu.magisk", "me.bmax.apatch")
+        known.firstNotNullOfOrNull { pm.getLaunchIntentForPackage(it) }?.let { return it }
+        val apps = pm.getInstalledApplications(0)
+        val hit = apps.firstOrNull { a ->
+            val label = pm.getApplicationLabel(a).toString()
+            listOf("KernelSU", "Magisk", "APatch").any { label.contains(it, ignoreCase = true) }
+        } ?: return null
+        return pm.getLaunchIntentForPackage(hit.packageName)
+    }
+
+    /** Nama manager root dari label app-nya (tanpa su). Output: "KernelSU Next", "KernelSU", "Magisk", "APatch", atau null. */
+    fun rootManagerName(): String? {
+        val pm = app.packageManager
+        val pkg = rootManagerIntent()?.component?.packageName ?: return null
+        val label = runCatching { pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString() }.getOrDefault("")
+        return listOf("KernelSU Next", "KernelSU", "Magisk", "APatch").firstOrNull { label.contains(it, ignoreCase = true) }
+            ?: label.ifBlank { null }
+    }
+
+    fun openRootManager() {
+        rootManagerIntent()?.let { runCatching { app.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
     }
 
     fun openUrl(url: String) {
@@ -194,8 +270,8 @@ class Engine(private val app: Application) {
     private suspend fun syncModule(files: List<id.alfa.paradise.driver.DriverFile>) {
         val ver = _ui.value.appVersion
         val desc = t(
-            "APK v$ver · ${files.count { it.running }} driver aktif · ${files.size} berkas · modul paradise: ${_ui.value.paradise}",
-            "APK v$ver · ${files.count { it.running }} drivers running · ${files.size} files · paradise module: ${_ui.value.paradise}",
+            "APK v$ver · ${files.count { it.running }} driver aktif · ${files.size} berkas · berjalan: ${_ui.value.running}",
+            "APK v$ver · ${files.count { it.running }} drivers running · ${files.size} files · running: ${_ui.value.running}",
         )
         val rec = backend.call("modsync", desc).first("KSUMOD") ?: return
         val installed = rec.col(0).takeIf { it.isNotBlank() && it != "none" }

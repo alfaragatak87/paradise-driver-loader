@@ -8,6 +8,7 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
@@ -28,6 +29,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -45,6 +47,8 @@ import id.alfa.paradise.ui.parts.FilterRow
 import id.alfa.paradise.ui.parts.GuideCard
 import id.alfa.paradise.ui.parts.Header
 import id.alfa.paradise.ui.parts.LogActions
+import id.alfa.paradise.ui.parts.RootHelpCard
+import id.alfa.paradise.ui.parts.ModuleCard
 import id.alfa.paradise.ui.parts.UpdateCard
 import id.alfa.paradise.ui.parts.LogBox
 import id.alfa.paradise.ui.parts.Work
@@ -73,7 +77,7 @@ fun HomeScreen(vm: Engine, contentPadding: PaddingValues) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
         modifier = Modifier.fillMaxSize().imePadding(),
     ) {
-        item { Header(ui.root, ui.sys, ui.paradise, ui.paradiseOn, ui.activeDrivers, ui.busy, vm::sync, vm::setLang) }
+        item { Header(ui.root, ui.sys, ui.running, ui.runningOn, ui.activeDrivers, ui.busy, vm::sync, vm::setLang, ui.appVersion, ui.rootManager) }
         item {
             if (ui.root == RootStatus.GRANTED) {
                 Button(
@@ -89,9 +93,20 @@ fun HomeScreen(vm: Engine, contentPadding: PaddingValues) {
                 }
             }
         }
-        ui.update?.let { u -> item { UpdateCard(u, ui.appVersion, ui.updatePct, vm::installUpdate) { vm.openUrl(u.pageUrl) } } }
-        if (ui.showGuide) item { GuideCard(vm::dismissGuide) }
-        ui.conflict?.let { c -> item { ConflictBanner(c, !ui.busy, vm::resolve) } }
+        if (ui.root == RootStatus.DENIED || ui.root == RootStatus.NO_ROOT) {
+            item(key = "roothelp") {
+                val canOpen = remember { vm.rootManagerIntent() != null }
+                Box(Modifier.animateItem()) { RootHelpCard(ui.rootManager, if (canOpen) vm::openRootManager else null, vm::checkRoot) }
+            }
+        }
+        ui.update?.let { u -> item(key = "update") { Box(Modifier.animateItem()) { UpdateCard(u, ui.appVersion, ui.updatePct, vm::installUpdate) { vm.openUrl(u.pageUrl) } } } }
+        if (ui.root == RootStatus.GRANTED && (ui.ksuModule == null || ui.moduleInstall == 101) && !ui.moduleHintHidden) {
+            item(key = "module") {
+                Box(Modifier.animateItem()) { ModuleCard(ui.moduleInstall, vm::installModule, vm::rebootForModule, vm::hideModuleHint) }
+            }
+        }
+        if (ui.showGuide) item(key = "guide") { Box(Modifier.animateItem()) { GuideCard(vm::dismissGuide) } }
+        ui.conflict?.let { c -> item(key = "conflict") { Box(Modifier.animateItem()) { ConflictBanner(c, !ui.busy, vm::resolve) } } }
         item {
             val actions = LogActions(vm.log::clear, { copy(ctx, vm.log.text()) }, vm::sendInput, vm::stopScript)
             LogBox(logs, partial, running, actions)
@@ -104,7 +119,7 @@ fun HomeScreen(vm: Engine, contentPadding: PaddingValues) {
             item { EmptyHint(filter) }
         }
         items(shown, key = { it.name + it.status }) { f ->
-            DriverCard(f, workOf(ui, f.name), onOpen = { vm.openSheet(f.name) }, onToggle = { vm.toggle(f.name) }, onStop = vm::stopScript)
+            Box(Modifier.animateItem()) { DriverCard(f, workOf(ui, f.name), onOpen = { vm.openSheet(f.name) }, onToggle = { vm.toggle(f.name) }, onStop = vm::stopScript) }
         }
     }
     }

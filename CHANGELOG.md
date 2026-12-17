@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.4
+- **Kegunaan driver**: analisis isi `.ko` / `.sh` (simbol & perintah) → daftar "Yang bisa dilakukan" + tingkat risiko di detail driver; label "⚠ risiko tinggi" di kartu.
+- **Driver berjalan** umum (bukan khusus satu modul): semua driver aktif, termasuk yang tersembunyi.
+- **Pasang modul root otomatis** dari app (KernelSU / Magisk / APatch) + tawaran restart.
+- **Panduan izin superuser**: deteksi manager root tanpa su ("Terdeteksi KernelSU · belum diizinkan" / "HP belum di-root") + tombol buka manager.
+- Tab **Sistem** baru: satu kartu ringkasan + detail kernel & daftar modul yang bisa dibuka-tutup.
+- Dasbor lebih rapi: versi di samping judul, titik status berdenyut, animasi kartu/daftar/tombol.
+- Pembaruan tetap jalan walau jaringan app diblokir ROM (unduh lewat root).
+
 ## v1.3
 - Pemberitahuan pembaruan: app mengecek rilis terbaru di GitHub, lalu **Unduh & Pasang** langsung dari app (lewat root) atau buka halaman rilis.
 - Modul KernelSU/Magisk memakai `updateJson`: manager menampilkan pembaruan modul dan bisa memasangnya dari GitHub.

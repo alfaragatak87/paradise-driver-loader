@@ -2,6 +2,8 @@
 package id.alfa.paradise.ui.parts
 
 import id.alfa.paradise.ui.t
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -34,6 +36,8 @@ import id.alfa.paradise.R
 import id.alfa.paradise.driver.DriverFile
 import id.alfa.paradise.driver.FileStatus
 import id.alfa.paradise.driver.FileType
+import id.alfa.paradise.driver.Risk
+import id.alfa.paradise.driver.maxRisk
 import id.alfa.paradise.driver.VermagicMatch
 import id.alfa.paradise.ui.theme.Bad
 import id.alfa.paradise.ui.theme.Bolt
@@ -77,7 +81,7 @@ fun typeTint(f: DriverFile): Color = when {
 fun DriverCard(f: DriverFile, work: Work, onOpen: () -> Unit, onToggle: () -> Unit, onStop: () -> Unit) {
     val border = if (f.running) BorderStroke(1.dp, Ok.copy(alpha = 0.6f)) else null
     Card(
-        Modifier.fillMaxWidth().clickable(onClick = onOpen),
+        Modifier.fillMaxWidth().animateContentSize().clickable(onClick = onOpen),
         border = border,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
     ) {
@@ -101,13 +105,15 @@ fun DriverCard(f: DriverFile, work: Work, onOpen: () -> Unit, onToggle: () -> Un
                 }
             }
             Spacer(Modifier.width(8.dp))
-            ActionButton(f, work, onToggle, onStop)
+            // Tombol berganti (Mulai → Proses… → Berhenti) dengan transisi halus.
+            AnimatedContent(Triple(f.active, f.hidden, work), label = "action") { ActionButton(f, work, onToggle, onStop) }
         }
     }
 }
 
 private fun summaryLine(f: DriverFile): String {
     val warn = if (f.info.vermagicMatch == VermagicMatch.MISMATCH) t("⚠ kernel beda · ", "⚠ different kernel · ") else ""
+    val risk = if (f.info.caps.maxRisk() == Risk.HIGH) t("⚠ risiko tinggi · ", "⚠ high risk · ") else ""
     val ready = when {
         f.hidden -> t("tersembunyi · berhenti = restart HP · ", "hidden · stop = restart phone · ")
         f.active || f.status == FileStatus.DELETED || f.type == FileType.OTHER -> ""
@@ -115,7 +121,7 @@ private fun summaryLine(f: DriverFile): String {
         f.lastRun == -1L -> t("sudah dijalankan · ", "already run · ")
         else -> t("siap dimulai · ", "ready to run · ")
     }
-    return warn + ready + f.summary
+    return risk + warn + ready + f.summary
 }
 
 private val HOUR = java.text.SimpleDateFormat("HH:mm", java.util.Locale.US)

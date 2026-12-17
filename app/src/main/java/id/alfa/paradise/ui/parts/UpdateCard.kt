@@ -56,7 +56,10 @@ fun UpdateCard(u: UpdateInfo, current: String, progress: Int?, onInstall: () -> 
                     onClick = onInstall,
                     colors = ButtonDefaults.buttonColors(containerColor = RunGreen, contentColor = Color.Black),
                 ) { Text(if (u.apkUrl != null) t("Unduh & Pasang", "Download & Install") else t("Buka Rilis", "Open Release")) }
-                OutlinedButton(onClick = onOpenPage) { Text(t("Lihat di GitHub", "View on GitHub")) }
+                OutlinedButton(
+                    onClick = onOpenPage,
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onTertiaryContainer),
+                ) { Text(t("Lihat di GitHub", "View on GitHub")) }
             }
         }
     }

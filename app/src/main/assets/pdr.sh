@@ -70,14 +70,6 @@ cmd_info() {
   out ROM "$(getprop ro.build.display.id)"
   out SELINUX "$(getenforce 2>/dev/null)"
   out UPTIME "$(cut -d' ' -f1 /proc/uptime | cut -d. -f1)"
-  # Modul "paradise": terlihat di /proc/modules, atau tersembunyi tapi tercatat di log kernel sejak boot.
-  if grep -q '^paradise ' /proc/modules; then
-    out PARADISE visible
-  elif dmesg 2>/dev/null | grep -q '\[paradise\]'; then
-    out PARADISE hidden
-  else
-    out PARADISE none
-  fi
 }
 
 cmd_modules() {
@@ -100,10 +92,43 @@ cmd_scan() {
   done
 }
 
+# Kemampuan biner .ko dari simbol/string yang dipakainya. Output: CAPS <kode...> (dipetakan ke teks oleh app).
+ko_caps() {
+  s=$(strings -n 4 "$1" 2>/dev/null)
+  c=""
+  echo "$s" | grep -qE 'access_process_vm|get_task_mm|find_get_pid|pid_task|find_vpid|mm_access' && c="$c mem"
+  echo "$s" | grep -qE 'hw_breakpoint|register_user_hw_breakpoint|perf_event_create_kernel' && c="$c hwbp"
+  echo "$s" | grep -qE 'register_kprobe|register_kretprobe|ftrace_set_filter|inline hook|_hook' && c="$c hook"
+  echo "$s" | grep -qE 'kallsyms_lookup_name' && c="$c ksym"
+  echo "$s" | grep -qE 'hide_|hidden|filldir' && c="$c hide"
+  echo "$s" | grep -qE 'input_register_device|input_event|input_allocate_device|/dev/input' && c="$c input"
+  echo "$s" | grep -qE 'misc_register|proc_create|anon_inode|unlocked_ioctl|_ioctl' && c="$c ioctl"
+  echo "$s" | grep -qE 'cfi_bypass|__cfi_check' && c="$c cfi"
+  echo "$s" | grep -qE 'cpufreq|cpu_freq' && c="$c cpu"
+  echo "$s" | grep -qE 'kgsl|adreno|devfreq' && c="$c gpu"
+  echo "$s" | grep -qE 'thermal' && c="$c thermal"
+  echo "$s" | grep -qE 'nf_register|netfilter' && c="$c net"
+  out CAPS "$(echo $c)"
+}
+
+# Kemampuan skrip .sh dari perintah yang dipakainya. Output: SHCAPS <kode...>.
+sh_caps() {
+  c=""
+  grep -aqE 'insmod|EMBEDDED_KO|\.ko' "$1" && c="$c loadko"
+  grep -aqE '(echo|printf)[^|]*>[[:space:]]*/(sys|proc)/' "$1" && c="$c sysfs"
+  grep -aqE 'setprop|resetprop' "$1" && c="$c prop"
+  grep -aqE '(^|[[:space:];])(pm|am|cmd package) ' "$1" && c="$c apps"
+  grep -aqE 'iptables|ip6tables' "$1" && c="$c fw"
+  grep -aqE 'rm -rf|dd if=' "$1" && c="$c destroy"
+  grep -aqE 'curl |wget ' "$1" && c="$c netdl"
+  out SHCAPS "$(echo $c)"
+}
+
 inspect_ko() {
   out KO "$(modname_of "$1")" "$(ko_field description "$1")" "$(ko_field author "$1")" \
     "$(ko_field depends "$1")" "$(ko_field vermagic "$1")" "$(ko_field license "$1")"
   out EXPORTS "$(strings "$1" 2>/dev/null | sed -n 's/^__ksymtab_//p' | sort -u | head -n 300 | tr '\n' ' ')"
+  ko_caps "$1"
 }
 
 inspect_sh() {
@@ -122,6 +147,7 @@ inspect_embedded() {
   tr -d '\r' < "$1" | sed -n "/base64 -d <<.*$tag/,/^$tag\$/p" | sed '1d;$d' | base64 -d > "$tmp" 2>/dev/null
   if [ -s "$tmp" ]; then
     out EMBED "$(modname_of "$tmp")" "$(ko_field vermagic "$tmp")" "$(ko_field description "$tmp")"
+    ko_caps "$tmp"
   fi
   rm -f "$tmp"
 }
@@ -131,7 +157,7 @@ cmd_inspect() {
   [ -f "$f" ] || die FILE_IO "berkas tidak ada: $f"
   case "$1" in
     *.ko) inspect_ko "$f" ;;
-    *.sh) inspect_sh "$f"; inspect_embedded "$f" ;;
+    *.sh) inspect_sh "$f"; inspect_embedded "$f"; sh_caps "$f" ;;
   esac
   if [ -n "$2" ] && [ -f "$2" ]; then
     out PKGHINT "$(grep -aoFf "$2" "$f" 2>/dev/null | sort -u | head -n 5 | tr '\n' ' ')"
@@ -285,6 +311,24 @@ cmd_fetch() {
   out OK "$2" "$(stat -c %s "$2")"
 }
 
+# Pasang zip modul lewat manager root yang ada (KernelSU/KernelSU Next, Magisk, APatch). $1 = path zip.
+cmd_modinstall() {
+  [ -f "$1" ] || die FILE_IO "zip modul tidak ada: $1"
+  if [ -x /data/adb/ksud ]; then
+    /data/adb/ksud module install "$1" > "$OUTF" 2>&1; rc=$?
+  elif command -v magisk >/dev/null 2>&1; then
+    magisk --install-module "$1" > "$OUTF" 2>&1; rc=$?
+  elif [ -x /data/adb/apd ]; then
+    /data/adb/apd module install "$1" > "$OUTF" 2>&1; rc=$?
+  else
+    die ROOT_SU "manager root tidak dikenali (butuh KernelSU, Magisk, atau APatch)"
+  fi
+  grep -vE 'inflating:|^Archive:' "$OUTF" | tail -n 12 | while read -r l; do [ -n "$l" ] && out OUT "$l"; done
+  rm -f "$OUTF" "$1"
+  [ "$rc" = 0 ] || die FILE_IO "pasang modul gagal (kode $rc)"
+  out OK modul "terpasang, restart untuk mengaktifkan"
+}
+
 cmd_rm() {
   safe_name "$1"; f="$DIR/$1"
   [ -e "$f" ] || { out OK "$1" "sudah tidak ada"; exit 0; }
@@ -308,6 +352,7 @@ case "$1" in
   ksumod) cmd_ksumod ;;
   apkinstall) cmd_apkinstall "$2" ;;
   fetch) cmd_fetch "$2" "$3" ;;
+  modinstall) cmd_modinstall "$2" ;;
   modsync) cmd_modsync "$2" ;;
   rm) cmd_rm "$2" ;;
   *) die ROOT_SU "perintah tidak dikenal: $1" 2 ;;

@@ -19,7 +19,10 @@ object Inspector {
     )
 
     /** Input: hasil inspect + uname -r. Output: [DriverInfo] lengkap dengan tebakan kegunaan. */
-    fun parse(name: String, r: BackendResult, kernel: String): DriverInfo {
+    fun parse(name: String, r: BackendResult, kernel: String): DriverInfo =
+        parseBase(name, r, kernel).copy(caps = Capability.parse(r.first("CAPS")?.col(0).orEmpty() + " " + r.first("SHCAPS")?.col(0).orEmpty()))
+
+    private fun parseBase(name: String, r: BackendResult, kernel: String): DriverInfo {
         val hints = r.first("PKGHINT")?.col(0).orEmpty().split(' ').filter { it.isNotBlank() }
         r.first("KO")?.let { ko ->
             val info = DriverInfo(

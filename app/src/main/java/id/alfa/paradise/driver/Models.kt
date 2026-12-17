@@ -57,40 +57,21 @@ data class SysInfo(
     val device: String = "-",
     val rom: String = "-",
     val selinux: String = "-",
-    /** Status modul paradise: "visible" (ada di /proc/modules), "hidden" (hanya di log kernel), "none". */
-    val paradise: String = "none",
     /** Perkiraan waktu boot (detik epoch) = waktu baca info - uptime. 0 = tidak diketahui. */
     val bootAt: Long = 0,
 )
 
-/**
- * Status modul paradise untuk header & tab Sistem. Sumber: /proc/modules, log kernel,
- * atau catatan app bahwa skrip yang menanam modul itu sukses dijalankan sejak boot terakhir.
- */
-fun paradiseLabel(sys: SysInfo, files: List<DriverFile>): String = when (paradiseState(sys, files)) {
-    ParadiseState.VISIBLE -> t("aktif terpasang", "actively installed")
-    ParadiseState.HIDDEN -> t("aktif terpasang (tersembunyi dari /proc/modules)", "actively installed (hidden from /proc/modules)")
-    ParadiseState.MAYBE -> t(
-        "mungkin aktif (dijalankan sebelum app mencatat waktu; restart HP untuk memastikan)",
-        "possibly active (run before the app recorded times; restart the phone to be sure)",
-    )
-    ParadiseState.NONE -> t("belum terpasang", "not installed")
-}
+/** Nama modul yang dijalankan berkas ini (modul .ko, modul tertanam, atau modul yang dimuat skrip). */
+fun DriverFile.moduleLabel(): String =
+    info.moduleName ?: info.embeddedModule ?: scriptModules.joinToString().ifBlank { name }
 
-enum class ParadiseState { VISIBLE, HIDDEN, MAYBE, NONE }
-
-fun paradiseState(sys: SysInfo, files: List<DriverFile>): ParadiseState {
-    val loaders = files.filter { it.info.embeddedModule == PARADISE_MODULE }
-    return when {
-        sys.paradise == "visible" -> ParadiseState.VISIBLE
-        sys.paradise == "hidden" -> ParadiseState.HIDDEN
-        loaders.any { sys.bootAt > 0 && it.lastRun > sys.bootAt } -> ParadiseState.HIDDEN
-        loaders.any { it.lastRun == -1L } -> ParadiseState.MAYBE
-        else -> ParadiseState.NONE
+/** "Driver berjalan" untuk header, tab Sistem, dan deskripsi modul KSU. */
+fun runningLabel(files: List<DriverFile>): String {
+    val names = files.filter { it.running }.map { f ->
+        f.moduleLabel() + if (f.hidden) t(" (tersembunyi)", " (hidden)") else ""
     }
+    return if (names.isEmpty()) t("belum ada", "none") else names.joinToString()
 }
-
-const val PARADISE_MODULE = "paradise"
 
 data class KMod(val name: String, val size: Long, val refcnt: Int, val usedBy: List<String>, val state: String)
 
@@ -109,6 +90,8 @@ data class DriverInfo(
     /** Modul .ko yang tertanam (base64) di dalam skrip .sh, bila ada. */
     val embeddedModule: String? = null,
     val embeddedVermagic: String = "",
+    /** Kemampuan hasil analisis isi berkas (risiko tertinggi dulu). */
+    val caps: List<Capability> = emptyList(),
     val purpose: String = "",
     val vermagicMatch: VermagicMatch = VermagicMatch.UNKNOWN,
 )

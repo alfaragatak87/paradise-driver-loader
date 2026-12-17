@@ -7,9 +7,7 @@ import id.alfa.paradise.driver.DriverFile
 import id.alfa.paradise.driver.KMod
 import id.alfa.paradise.driver.RootStatus
 import id.alfa.paradise.driver.SysInfo
-import id.alfa.paradise.driver.ParadiseState
-import id.alfa.paradise.driver.paradiseLabel
-import id.alfa.paradise.driver.paradiseState
+import id.alfa.paradise.driver.runningLabel
 import id.alfa.paradise.ui.parts.DriverFilter
 import id.alfa.paradise.update.UpdateInfo
 
@@ -45,10 +43,17 @@ data class UiState(
     val updatePct: Int? = null,
     /** Tampilkan konfirmasi restart HP (untuk menghentikan driver tersembunyi). */
     val confirmReboot: Boolean = false,
+    /** Pemasangan modul root: null = belum, -1 = sedang memasang, 0..100 = mengunduh, 101 = selesai (perlu restart). */
+    val moduleInstall: Int? = null,
+    /** Pengguna menutup saran pasang modul. */
+    val moduleHintHidden: Boolean = false,
+    /** Nama manager root yang terpasang (dideteksi tanpa su), mis. "KernelSU Next"; null = tidak ditemukan. */
+    val rootManager: String? = null,
 ) {
     val activeDrivers: Int get() = files.count { it.running }
 
     /** Teks status modul paradise untuk header & tab Sistem. */
-    val paradise: String get() = paradiseLabel(sys, files)
-    val paradiseOn: Boolean get() = paradiseState(sys, files) != ParadiseState.NONE
+    /** Daftar driver yang sedang berjalan (terlihat atau tersembunyi). */
+    val running: String get() = runningLabel(files)
+    val runningOn: Boolean get() = files.any { it.running }
 }

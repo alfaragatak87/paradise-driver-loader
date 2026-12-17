@@ -14,6 +14,9 @@ data class UpdateInfo(val version: String, val apkUrl: String?, val pageUrl: Str
 object Updater {
     const val REPO = "alfaragatak87/paradise-driver-loader"
     const val RELEASES_URL = "https://github.com/$REPO/releases/latest"
+
+    /** Zip modul root untuk versi app [version] (aset rilis bernama paradise-driver-root-v<versi>.zip). */
+    fun moduleUrl(version: String) = "https://github.com/$REPO/releases/download/v$version/paradise-driver-root-v$version.zip"
     const val API = "https://api.github.com/repos/$REPO/releases/latest"
     private const val TIMEOUT_MS = 10_000
     private const val UA = "ParadiseDriverLoader"

@@ -32,6 +32,9 @@ import androidx.compose.ui.unit.dp
 import id.alfa.paradise.driver.DriverFile
 import id.alfa.paradise.driver.FileStatus
 import id.alfa.paradise.driver.FileType
+import id.alfa.paradise.driver.Risk
+import id.alfa.paradise.driver.label
+import id.alfa.paradise.driver.maxRisk
 import id.alfa.paradise.driver.VermagicMatch
 import id.alfa.paradise.ui.theme.Bad
 import id.alfa.paradise.ui.theme.Muted
@@ -63,6 +66,7 @@ fun DriverSheet(
                 }
             }
             Summary(f)
+            CapsCard(f)
             Actions(f, work, onToggle, { confirm = true }, onForget, onStop)
             Text(toggleHint(f), style = MaterialTheme.typography.bodySmall, color = Muted, modifier = Modifier.padding(top = 8.dp))
             Text(t("Detail teknis", "Technical details"), fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 20.dp, bottom = 4.dp))
@@ -121,6 +125,35 @@ private fun Summary(f: DriverFile) {
                 }
             }
             Line(t("Asal: ${f.origin}", "Origin: ${f.origin}"), Muted)
+        }
+    }
+}
+
+/** "Apa yang bisa dilakukan driver ini": kemampuan hasil analisis isi berkas, diwarnai sesuai risiko. */
+@Composable
+private fun CapsCard(f: DriverFile) {
+    val caps = f.info.caps
+    if (caps.isEmpty()) return
+    val risk = caps.maxRisk()!!
+    val color = when (risk) { Risk.HIGH -> Bad; Risk.MEDIUM -> Warn; Risk.LOW -> Ok }
+    Card(
+        Modifier.fillMaxWidth().padding(bottom = 14.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+    ) {
+        Column(Modifier.padding(14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(t("Yang bisa dilakukan", "What it can do"), fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Pill(risk.label(), color)
+            }
+            caps.forEach { c ->
+                val dot = when (c.risk) { Risk.HIGH -> Bad; Risk.MEDIUM -> Warn; Risk.LOW -> Ok }
+                Text("● ${c.label}", color = dot, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp))
+            }
+            Text(
+                t("Dibaca otomatis dari isi berkas (simbol & perintah), bukan dari klaim pembuatnya.",
+                    "Detected automatically from the file contents (symbols & commands), not from the author's claims."),
+                style = MaterialTheme.typography.bodySmall, color = Muted, modifier = Modifier.padding(top = 8.dp),
+            )
         }
     }
 }
