@@ -1,5 +1,10 @@
 # Changelog
 
+## v2.1
+- **Berjalan di latar belakang** (tab Sistem):
+  - Sakelar **Tetap aktif di latar**: foreground service dengan notifikasi kecil yang menjaga PDL hidup saat di-minimize atau app lain dibuka. Status driver disinkronkan dengan kernel tiap 30 detik, jadi jembatan dan broadcast tetap segar. Kalau Android menutupnya, PDL hidup lagi sendiri, dan menyala lagi setelah HP restart.
+  - Tombol **Izinkan** untuk optimasi baterai: membuka dialog sistem "Izinkan aplikasi selalu berjalan di latar belakang?", lalu kembali ke PDL.
+
 ## v2.0
 - **Cek kernel lebih akurat di dialog zip.** Cocok-tidaknya kini dibaca dari `vermagic` di dalam isi `.ko` (juga `.ko` yang tertanam base64 di `.sh`), bukan dari nama berkas. Contoh: `driver-6.1.ko` yang isinya untuk 5.15 tetap **DISARANKAN** di kernel 5.15. Nama berkas hanya dipakai bila isinya tidak terbaca (zip terkunci / tanpa vermagic).
 - **Jalur antarmuka driver tercatat.** Saat driver dimulai, PDL membandingkan isi `/dev` dan `/proc` sebelum dan sesudahnya. Jalur baru tampil di detail driver ("Jalur antarmuka") dan di kartu ("· 1 jalur"), dan hanya yang masih ada yang ditampilkan.

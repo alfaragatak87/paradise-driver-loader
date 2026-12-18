@@ -51,6 +51,7 @@ menjelaskan apa yang bisa dilakukan sebuah driver, dan memberi tahu di tahap man
 | 🔍 **Tahu kegunaan driver** | Membaca isi `.ko` / `.sh` (simbol & perintah) lalu menjelaskan **apa yang bisa dilakukan** — mis. *akses memori aplikasi lain, menyadap fungsi kernel, mengatur GPU* — lengkap dengan tingkat **risiko**. |
 | 🎯 **Cek kernel akurat** | Cocok-tidaknya driver dibaca dari `vermagic` di dalam berkas (juga `.ko` yang tertanam di `.sh` dan isi zip), bukan dari nama berkas. Jalur `/dev` / `/proc` yang dibuat driver ikut tercatat. |
 | 🔗 **Jembatan untuk app lain** | App lain (dengan izin dari pengguna) bisa membaca driver yang berjalan + jalurnya lewat `content://id.alfa.paradise.bridge`. Hanya baca. Lihat [`docs/bridge.md`](docs/bridge.md). |
+| 🌙 **Tetap aktif di latar** | Sakelar di tab Sistem: PDL tetap hidup saat di-minimize, status disinkronkan tiap 30 detik, nyala lagi setelah restart. Tombol izin optimasi baterai langsung membuka dialog sistem. |
 | 🧠 **Driver berjalan** | Menampilkan semua driver yang aktif, termasuk yang **tersembunyi** dari `/proc/modules` (dengan tombol *Restart* untuk menghentikannya). |
 | 📦 **Upload .zip** | Pilih zip → centang `.ko` / `.sh` yang mau dipasang. Zip modul root bisa langsung dipasang sebagai modul. Zip **berpassword** (ZipCrypto) didukung. |
 | 💬 **Terminal interaktif** | Output skrip tampil langsung; jawab pertanyaan `y/n` atau ketik teks dari kotak log. |

@@ -54,6 +54,10 @@ data class UiState(
     val zipChoice: ZipChoice? = null,
     /** Nama berkas tersembunyi yang menunggu konfirmasi "jalankan ulang". */
     val confirmRerun: String? = null,
+    /** Sakelar "Tetap aktif di latar" (KeepService) menyala. */
+    val keepAlive: Boolean = false,
+    /** App dikecualikan dari optimasi baterai (tidak dibatasi saat di latar). */
+    val batteryFree: Boolean = false,
 ) {
     val activeDrivers: Int get() = files.count { it.running }
 

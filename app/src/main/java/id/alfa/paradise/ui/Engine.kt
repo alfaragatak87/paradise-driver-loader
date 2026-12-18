@@ -7,6 +7,10 @@ import android.net.Uri
 import android.content.Context
 import android.content.Intent
 import id.alfa.paradise.ScriptService
+import id.alfa.paradise.KeepService
+import id.alfa.paradise.BootReceiver
+import android.os.PowerManager
+import android.provider.Settings
 import id.alfa.paradise.bridge.Bridge
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
@@ -79,6 +83,8 @@ class Engine(private val app: Application) {
             )
         }
         watchScripts()
+        _ui.update { it.copy(keepAlive = prefs.getBoolean(KEY_KEEP, false), batteryFree = batteryFree()) }
+        if (_ui.value.keepAlive) runCatching { KeepService.start(app) }
         runCatching { state.load() }.onFailure { log.failed(ErrStage.STATE_SYNC, t("state.json rusak: ${it.message}", "state.json corrupt: ${it.message}")) }
         checkRoot()
     }
@@ -341,7 +347,40 @@ class Engine(private val app: Application) {
         return _ui.value
     }
 
-    fun sync() = task { if (_ui.value.root == RootStatus.GRANTED) refresh(verbose = true) }
+    /**
+     * Dipanggil KeepService tiap 30 detik: baca ulang status dari kernel bila PDL tidak sedang sibuk.
+     * Output: teks ringkas untuk notifikasi.
+     */
+    suspend fun backgroundSync(): String {
+        if (_ui.value.root == RootStatus.GRANTED && mutex.tryLock()) {
+            try { refresh() } finally { mutex.unlock() }
+        }
+        val s = _ui.value
+        return t("${s.activeDrivers} driver berjalan: ${s.running}", "${s.activeDrivers} drivers running: ${s.running}")
+    }
+
+    /** Sakelar "Tetap aktif di latar": simpan pilihan lalu nyalakan/matikan KeepService. */
+    fun setKeepAlive(on: Boolean) {
+        prefs.edit().putBoolean(KEY_KEEP, on).apply()
+        _ui.update { it.copy(keepAlive = on) }
+        if (on) KeepService.start(app) else KeepService.stop(app)
+        log.info(if (on) t("Tetap aktif di latar: NYALA", "Keep running in background: ON") else t("Tetap aktif di latar: MATI", "Keep running in background: OFF"))
+    }
+
+    private fun batteryFree(): Boolean =
+        app.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(app.packageName)
+
+    /**
+     * Intent dialog sistem "Izinkan app selalu berjalan di latar?" (pengecualian optimasi baterai).
+     * Dibuka dari Activity (bukan Application) supaya sesudah dijawab pengguna kembali ke PDL.
+     */
+    fun batteryIntent(): Intent =
+        Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${app.packageName}"))
+
+    fun sync() = task {
+        _ui.update { it.copy(batteryFree = batteryFree()) }
+        if (_ui.value.root == RootStatus.GRANTED) refresh(verbose = true)
+    }
 
     private suspend fun refresh(verbose: Boolean = false) {
         val mods = repo.modules()
@@ -525,6 +564,7 @@ class Engine(private val app: Application) {
         private const val KEY_TAB = "tab"
         private const val KEY_FILTER = "filter"
         private const val KEY_LANG = "lang"
+        private const val KEY_KEEP = BootReceiver.KEY_KEEP
         private const val UPDATE_EVERY_MS = 10 * 60 * 1000L
         private const val FETCH_MS = 6 * 60 * 1000L
         private const val BRIDGE_WAIT_MS = 8_000L

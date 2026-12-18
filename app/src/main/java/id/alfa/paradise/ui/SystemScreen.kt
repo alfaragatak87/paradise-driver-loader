@@ -38,6 +38,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.platform.LocalContext
+import android.content.Intent
+import android.provider.Settings
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -77,6 +80,7 @@ fun SystemScreen(vm: Engine, contentPadding: PaddingValues) {
                     Mono("Build", ui.sys.rom)
                 }
             }
+            item { BackgroundCard(ui, vm) }
             item { ShowAllRow(ui, vm) }
             item {
                 Section(t("Modul kernel aktif (${ui.modules.size})", "Loaded kernel modules (${ui.modules.size})"), showMods, { showMods = !showMods }) {
@@ -162,6 +166,45 @@ private fun Section(title: String, open: Boolean, onToggle: () -> Unit, content:
 private fun Mono(key: String, value: String) {
     Text(key, color = Muted, fontSize = 12.sp)
     Text(value, fontFamily = FontFamily.Monospace, fontSize = 12.sp, modifier = Modifier.padding(bottom = 8.dp))
+}
+
+/** Berjalan di latar: sakelar KeepService + izin optimasi baterai (membuka dialog pengaturan sistem). */
+@Composable
+private fun BackgroundCard(ui: UiState, vm: Engine) {
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp)) {
+            Text(t("Berjalan di latar belakang", "Background running"), fontWeight = FontWeight.Bold)
+            Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(t("Tetap aktif di latar", "Keep running in background"), fontWeight = FontWeight.SemiBold)
+                    Text(
+                        t("Notifikasi kecil; status driver disinkronkan tiap 30 detik, jembatan selalu siap. Nyala lagi setelah HP restart.",
+                            "Small notification; driver status synced every 30 s, bridge always ready. Starts again after reboot."),
+                        color = Muted, fontSize = 12.sp,
+                    )
+                }
+                Switch(checked = ui.keepAlive, onCheckedChange = vm::setKeepAlive)
+            }
+            HorizontalDivider(Modifier.padding(vertical = 10.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(t("Optimasi baterai", "Battery optimization"), fontWeight = FontWeight.SemiBold)
+                    Text(
+                        if (ui.batteryFree) t("Diizinkan: Android tidak membatasi PDL di latar", "Allowed: Android does not restrict PDL in background")
+                        else t("Masih dibatasi: Android bisa menutup PDL saat di latar", "Restricted: Android may close PDL in background"),
+                        color = if (ui.batteryFree) Ok else Warn, fontSize = 12.sp,
+                    )
+                }
+                if (!ui.batteryFree) {
+                    val ctx = LocalContext.current
+                    TextButton(onClick = {
+                        runCatching { ctx.startActivity(vm.batteryIntent()) }
+                            .recoverCatching { ctx.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
+                    }) { Text(t("Izinkan", "Allow"), fontWeight = FontWeight.Bold) }
+                }
+            }
+        }
+    }
 }
 
 @Composable
