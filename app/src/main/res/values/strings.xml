@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Paradise Driver Loader</string>
+    <string name="perm_driver_status">membaca status driver Paradise Driver Loader</string>
+    <string name="perm_driver_status_desc">Melihat driver mana yang sedang berjalan dan jalur antarmukanya (/dev, /proc). Tidak bisa menjalankan atau menghentikan driver.</string>
 </resources>

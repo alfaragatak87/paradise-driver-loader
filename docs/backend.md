@@ -7,6 +7,7 @@ Kegagalan selalu berupa `ERR<TAB><LOKASI><TAB><pesan>` dengan exit code ≠ 0.
 |---|---|
 | `info` | `ROOT jenis versi`, `KERNEL`, `PROCVER`, `ANDROID rilis sdk`, `DEVICE merk model kode`, `ROM`, `SELINUX`, `PARADISE 0/1` |
 | `modules` | `MOD nama size refcnt usedby state` |
+| `nodes` | `NODE jalur` per isi `/dev` (1 tingkat) dan `/proc` (tanpa folder proses); dipakai untuk mencatat jalur baru dari driver |
 | `scan [all]` | `FILE nama size mtime uid sha256` (tanpa `all`: hanya .ko/.sh; sha `-` bila > 16 MB) |
 | `inspect nama [pkgfile]` | `KO modname desc author depends vermagic license`, `EXPORTS sim…`, `CAPS kode…` (kemampuan .ko), `SHCAPS kode…` (kemampuan skrip), `EMBED nama vermagic desc` (.ko tertanam), atau `SH desc author targets embedsKo baris`; `PKGHINT paket…` |
 | `put src nama` | `OK nama sha256` / `ERR FILE_IO` |

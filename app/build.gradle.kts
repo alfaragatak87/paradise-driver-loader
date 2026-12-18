@@ -15,8 +15,8 @@ android {
         applicationId = "id.alfa.paradise"
         minSdk = 31
         targetSdk = 36
-        versionCode = 10
-        versionName = "1.9"
+        versionCode = 11
+        versionName = "2.0"
     }
 
     // Kunci rilis dibaca dari keystore.properties (tidak di-commit). Tanpa berkas itu, rilis tidak ditandatangani.

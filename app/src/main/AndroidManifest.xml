@@ -14,6 +14,13 @@
         android:name="android.permission.QUERY_ALL_PACKAGES"
         tools:ignore="QueryAllPackagesPermission" />
 
+    <!-- Jembatan: izin yang harus diminta app lain (dan disetujui pengguna) untuk membaca status driver dari PDL. -->
+    <permission
+        android:name="id.alfa.paradise.permission.DRIVER_STATUS"
+        android:description="@string/perm_driver_status_desc"
+        android:label="@string/perm_driver_status"
+        android:protectionLevel="dangerous" />
+
     <application
         android:name=".ParadiseApp"
         android:allowBackup="false"
@@ -31,6 +38,14 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Jembatan hanya-baca untuk app lain: content://id.alfa.paradise.bridge/drivers dan /system (docs/bridge.md). -->
+        <provider
+            android:name=".bridge.BridgeProvider"
+            android:authorities="id.alfa.paradise.bridge"
+            android:exported="true"
+            android:readPermission="id.alfa.paradise.permission.DRIVER_STATUS"
+            android:writePermission="id.alfa.paradise.permission.DRIVER_STATUS" />
 
         <service
             android:name=".ScriptService"

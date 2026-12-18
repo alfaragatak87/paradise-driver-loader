@@ -180,6 +180,7 @@ private fun Details(f: DriverFile) {
         Field(t("Jumlah baris", "Line count"), i.lines.takeIf { it > 0 }?.toString().orEmpty())
         Field(t("Modul dari skrip", "Modules from script"), f.scriptModules.joinToString())
     }
+    Field(t("Jalur antarmuka (aktif)", "Interfaces (live)"), f.nodes.joinToString("\n"), mono = true)
     Field(t("Pemilik (uid)", "Owner (uid)"), if (f.uid >= 0) "${f.owner} (${f.uid})" else "-")
     Field(t("Jejak paket", "Package traces"), i.pkgHints.joinToString())
     Field(t("Ukuran", "Size"), "${f.size} byte")

@@ -27,11 +27,14 @@ class DriverRepo(
         )
     }
 
+    /** Jalur /dev dan /proc yang ada sekarang (untuk mencari antarmuka baru yang dibuat driver). */
+    suspend fun nodes(): Set<String> = backend.call("nodes").all("NODE").map { it.col(0) }.toSet()
+
     /**
      * Input: tampilkan semua berkas atau hanya .ko/.sh, versi kernel, modul aktif.
      * Output: daftar berkas + entri DIHAPUS (ada di state.json tapi berkasnya sudah hilang).
      */
-    suspend fun scan(showAll: Boolean, kernel: String, mods: List<KMod>, bootAt: Long = 0): List<DriverFile> {
+    suspend fun scan(showAll: Boolean, kernel: String, mods: List<KMod>, bootAt: Long = 0, nodes: Set<String> = emptySet()): List<DriverFile> {
         writePackageList()
         val r = backend.call("scan", if (showAll) "all" else "drivers")
         r.error?.let { log.failed(ErrStage.FILE_IO, "scan: ${it.col(1)}"); return emptyList() }
@@ -58,6 +61,7 @@ class DriverRepo(
                 scriptModules = scriptMods,
                 lastRun = lastRunOf(entry, sha),
                 hidden = hiddenRunning(info, lastRunOf(entry, sha), bootAt, live),
+                nodes = entry?.nodes.orEmpty().filter { it in nodes },
             )
         }
         val names = found.map { it.name }.toSet()
@@ -96,7 +100,7 @@ class DriverRepo(
 
     /** Catat berkas sebagai "sudah dikenal" (status jadi TIDAK BERUBAH sampai isinya berubah lagi). */
     fun remember(f: DriverFile, origin: String? = null, action: String? = null, result: String? = null,
-                 stage: ErrStage? = null, scriptModules: List<String>? = null) {
+                 stage: ErrStage? = null, scriptModules: List<String>? = null, nodes: List<String>? = null) {
         val old = state.files[f.name]
         val keepOrigin = origin ?: if (old?.origin == "app" && old.sha256 == f.sha256) "app" else "external"
         state.put(f.name, StateEntry(
@@ -107,6 +111,7 @@ class DriverRepo(
             lastErrorStage = stage?.name ?: if (result == "SUCCESS") null else old?.lastErrorStage,
             scriptModules = scriptModules ?: old?.scriptModules.orEmpty(),
             lastRunAt = if (action == "run" && result == "SUCCESS") System.currentTimeMillis() / 1000 else old?.lastRunAt ?: 0,
+            nodes = nodes ?: old?.nodes.orEmpty(),
         ))
         persist()
     }

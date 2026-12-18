@@ -130,7 +130,10 @@ fun DriverCard(f: DriverFile, work: Work, onOpen: () -> Unit, onToggle: () -> Un
 }
 
 /** Keadaan singkat untuk baris kedua kartu. */
-private fun stateLine(f: DriverFile): String = when {
+private fun stateLine(f: DriverFile): String = baseState(f) +
+    if (f.nodes.isEmpty()) "" else t(" · ${f.nodes.size} jalur", " · ${f.nodes.size} interface" + if (f.nodes.size > 1) "s" else "")
+
+private fun baseState(f: DriverFile): String = when {
     f.hidden -> t("tersembunyi · berhenti = restart HP", "hidden · stop = restart phone")
     f.active -> t("aktif di kernel", "loaded in kernel")
     f.status == FileStatus.DELETED -> t("berkas sudah dihapus", "file was deleted")

@@ -78,6 +78,15 @@ cmd_modules() {
   done < /proc/modules
 }
 
+# Jalur antarmuka yang ada sekarang: isi /dev (1 tingkat) dan /proc (tanpa folder proses). Dipakai app untuk
+# melihat jalur baru yang dibuat driver (dibandingkan sebelum & sesudah Mulai). Output: NODE <jalur> per baris.
+cmd_nodes() {
+  for p in /dev/* /proc/*; do
+    case "${p#/proc/}" in [0-9]*) continue ;; esac
+    out NODE "$p"
+  done
+}
+
 cmd_scan() {
   for f in "$DIR"/* "$DIR"/.[!.]*; do
     [ -f "$f" ] || continue
@@ -341,6 +350,7 @@ cmd_rm() {
 case "$1" in
   info) cmd_info ;;
   modules) cmd_modules ;;
+  nodes) cmd_nodes ;;
   scan) cmd_scan "$2" ;;
   inspect) cmd_inspect "$2" "$3" ;;
   put) cmd_put "$2" "$3" ;;

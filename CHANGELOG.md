@@ -1,5 +1,10 @@
 # Changelog
 
+## v2.0
+- **Cek kernel lebih akurat di dialog zip.** Cocok-tidaknya kini dibaca dari `vermagic` di dalam isi `.ko` (juga `.ko` yang tertanam base64 di `.sh`), bukan dari nama berkas. Contoh: `driver-6.1.ko` yang isinya untuk 5.15 tetap **DISARANKAN** di kernel 5.15. Nama berkas hanya dipakai bila isinya tidak terbaca (zip terkunci / tanpa vermagic).
+- **Jalur antarmuka driver tercatat.** Saat driver dimulai, PDL membandingkan isi `/dev` dan `/proc` sebelum dan sesudahnya. Jalur baru tampil di detail driver ("Jalur antarmuka") dan di kartu ("· 1 jalur"), dan hanya yang masih ada yang ditampilkan.
+- **Jembatan untuk app lain** (`content://id.alfa.paradise.bridge`). App yang diberi izin `DRIVER_STATUS` oleh pengguna bisa membaca driver yang berjalan, vermagic, dan jalurnya, dibaca langsung dari kernel saat ditanya. Ada juga kabar perubahan lewat ContentObserver dan broadcast `DRIVERS_CHANGED`. Hanya baca: app lain tidak bisa menjalankan atau menghentikan driver. Panduan: `docs/bridge.md`.
+
 ## v1.9
 - **APK rilis bertanda tangan tetap.** Sebelumnya APK ditandatangani kunci debug. Mulai v1.9 memakai kunci rilis, jadi pembaruan berikutnya aman walau dibangun di komputer lain.
 - **Pindah dari v1.8 ke bawah:** Android menolak memperbarui karena tanda tangannya beda. Cara termudah: perbarui **modul Paradise Driver Root** ke v1.9 (KernelSU/Magisk → Modul → Perbarui, atau pasang zip-nya). Modul otomatis memasang ulang app, mengembalikan daftar driver (state.json), dan memberi izin root lagi. Cara manual: uninstall app lama lalu pasang APK v1.9. Berkas driver di `/data/local/tmp` tidak terhapus.

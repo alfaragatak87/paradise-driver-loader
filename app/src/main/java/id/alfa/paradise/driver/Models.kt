@@ -113,6 +113,8 @@ data class DriverFile(
     val lastRun: Long = 0,
     /** Modul tertanam skrip ini berjalan tapi tersembunyi dari /proc/modules (tidak bisa dihentikan, hanya restart HP). */
     val hidden: Boolean = false,
+    /** Jalur antarmuka yang dibuat berkas ini dan saat ini masih ada (/dev/..., /proc/...). */
+    val nodes: List<String> = emptyList(),
 ) {
     /** Dihitung sebagai driver yang berjalan (terlihat atau tersembunyi). */
     val running: Boolean get() = active || hidden

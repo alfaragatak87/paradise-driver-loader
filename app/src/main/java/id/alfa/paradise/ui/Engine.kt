@@ -7,6 +7,9 @@ import android.net.Uri
 import android.content.Context
 import android.content.Intent
 import id.alfa.paradise.ScriptService
+import id.alfa.paradise.bridge.Bridge
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
 import id.alfa.paradise.update.Updater
 import androidx.compose.foundation.lazy.LazyListState
 import kotlinx.coroutines.CoroutineScope
@@ -235,6 +238,8 @@ class Engine(private val app: Application) {
         val best = rc.items.filter { it.match == true }.joinToString { it.name }
         log.info(t("zip ${zip.name}: ${c.items.size} driver/skrip", "zip ${zip.name}: ${c.items.size} drivers/scripts") + if (c.isModule) t(" · modul root", " · root module") else "")
         if (best.isNotEmpty()) log.info(t("Disarankan untuk kernel ini: $best", "Recommended for this kernel: $best"))
+        val bad = rc.items.filter { it.vmatch == id.alfa.paradise.driver.VermagicMatch.MISMATCH }.joinToString { it.name }
+        if (bad.isNotEmpty()) log.warn(t("vermagic tidak cocok dengan kernel: $bad", "vermagic does not match the kernel: $bad"))
         _ui.update { it.copy(zipChoice = rc) }
     }
 
@@ -324,12 +329,25 @@ class Engine(private val app: Application) {
         runCatching { app.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }
 
+    /**
+     * Untuk jembatan (BridgeProvider): tunggu cek root selesai, lalu baca ulang status dari kernel.
+     * Bila PDL sibuk lebih dari [BRIDGE_WAIT_MS] (mis. skrip menunggu jawaban y/n), dipakai state terakhir.
+     */
+    suspend fun liveState(): UiState {
+        withTimeoutOrNull(BRIDGE_WAIT_MS) {
+            while (_ui.value.root == RootStatus.CHECKING) delay(POLL_MS)
+            if (_ui.value.root == RootStatus.GRANTED) mutex.withLock { refresh() }
+        }
+        return _ui.value
+    }
+
     fun sync() = task { if (_ui.value.root == RootStatus.GRANTED) refresh(verbose = true) }
 
     private suspend fun refresh(verbose: Boolean = false) {
         val mods = repo.modules()
-        val files = repo.scan(_ui.value.showAll, _ui.value.sys.kernel, mods, _ui.value.sys.bootAt)
+        val files = repo.scan(_ui.value.showAll, _ui.value.sys.kernel, mods, _ui.value.sys.bootAt, repo.nodes())
         _ui.update { it.copy(modules = mods, files = files) }
+        Bridge.onRefresh(app, files)
         syncModule(files)
         if (verbose) log.info(t("sync: ${files.size} berkas, ${files.count { it.running }} driver aktif, ${mods.size} modul kernel", "sync: ${files.size} files, ${files.count { it.running }} drivers running, ${mods.size} kernel modules"))
     }
@@ -509,5 +527,7 @@ class Engine(private val app: Application) {
         private const val KEY_LANG = "lang"
         private const val UPDATE_EVERY_MS = 10 * 60 * 1000L
         private const val FETCH_MS = 6 * 60 * 1000L
+        private const val BRIDGE_WAIT_MS = 8_000L
+        private const val POLL_MS = 100L
     }
 }

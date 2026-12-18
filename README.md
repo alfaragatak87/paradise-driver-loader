@@ -49,6 +49,8 @@ menjelaskan apa yang bisa dilakukan sebuah driver, dan memberi tahu di tahap man
 | ⚡ **Satu ketukan** | **Pasang** (simpan berkas) → **▶ Mulai** (hijau) → **■ Berhenti** (merah). Berkas tetap tersimpan saat dihentikan. |
 | ✅ **Hasil jujur** | `[SUCCESS]` hanya muncul bila driver terlihat di `/proc/modules` atau skrip selesai dengan exit 0. Gagal? `[FAILED]` + lokasi error (`KERNEL_COMPAT`, `SCRIPT_EXEC`, …). |
 | 🔍 **Tahu kegunaan driver** | Membaca isi `.ko` / `.sh` (simbol & perintah) lalu menjelaskan **apa yang bisa dilakukan** — mis. *akses memori aplikasi lain, menyadap fungsi kernel, mengatur GPU* — lengkap dengan tingkat **risiko**. |
+| 🎯 **Cek kernel akurat** | Cocok-tidaknya driver dibaca dari `vermagic` di dalam berkas (juga `.ko` yang tertanam di `.sh` dan isi zip), bukan dari nama berkas. Jalur `/dev` / `/proc` yang dibuat driver ikut tercatat. |
+| 🔗 **Jembatan untuk app lain** | App lain (dengan izin dari pengguna) bisa membaca driver yang berjalan + jalurnya lewat `content://id.alfa.paradise.bridge`. Hanya baca. Lihat [`docs/bridge.md`](docs/bridge.md). |
 | 🧠 **Driver berjalan** | Menampilkan semua driver yang aktif, termasuk yang **tersembunyi** dari `/proc/modules` (dengan tombol *Restart* untuk menghentikannya). |
 | 📦 **Upload .zip** | Pilih zip → centang `.ko` / `.sh` yang mau dipasang. Zip modul root bisa langsung dipasang sebagai modul. Zip **berpassword** (ZipCrypto) didukung. |
 | 💬 **Terminal interaktif** | Output skrip tampil langsung; jawab pertanyaan `y/n` atau ketik teks dari kotak log. |
@@ -109,6 +111,7 @@ python module/banner.py      # banner & ikon WebUI modul
 | [`docs/arsitektur.md`](docs/arsitektur.md) | Arsitektur & keputusan desain |
 | [`docs/backend.md`](docs/backend.md) | Protokol `pdr.sh` |
 | [`docs/state-json.md`](docs/state-json.md) | Format `state.json` |
+| [`docs/bridge.md`](docs/bridge.md) | Jembatan untuk app lain (ContentProvider + broadcast) |
 | [`module/README.md`](module/README.md) | Isi modul root & WebUI |
 | [`uji/cara-uji.md`](uji/cara-uji.md) | Cara uji di HP |
 

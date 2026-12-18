@@ -50,12 +50,13 @@ class Installer(
     /** insmod + verifikasi /proc/modules. Output: nama modul bila aktif, null bila gagal. */
     private suspend fun loadOne(f: DriverFile): String? {
         log.cmd("insmod /data/local/tmp/${f.name}")
+        val before = repo.nodes()
         val r = backend.call("load", f.name)
         lastSyms = r.all("USYM").map { it.col(0) }
         if (r.ok) {
             val m = r.first("OK")!!.col(0)
             log.success(t("${f.name} aktif sebagai '$m'", "${f.name} running as '$m'") + " (${r.first("OK")!!.col(1)})")
-            repo.remember(f, action = "load", result = "SUCCESS")
+            repo.remember(f, action = "load", result = "SUCCESS", nodes = newNodes(f, before))
             return m
         }
         val stage = fail(r, "insmod ${f.name}")
@@ -69,6 +70,7 @@ class Installer(
      */
     suspend fun runSh(f: DriverFile): Boolean {
         log.cmd("sh /data/local/tmp/${f.name}")
+        val before = repo.nodes()
         val r = runner.run(f.name, SH_TIMEOUT_MS, onLine = { log.info("│ $it") }, onPartial = log::partial)
         if (runner.wasStopped) {
             log.info(t("■ ${f.name} dihentikan", "■ ${f.name} stopped"))
@@ -78,12 +80,25 @@ class Installer(
         newMods.forEach { log.info(t("modul baru aktif: $it", "new module running: $it")) }
         if (r.ok) {
             log.success(t("${f.name} selesai, exit code 0", "${f.name} finished, exit code 0") + if (newMods.isEmpty()) "" else t(" (+${newMods.size} modul)", " (+${newMods.size} modules)"))
-            repo.remember(f, action = "run", result = "SUCCESS", scriptModules = (f.scriptModules + newMods).distinct())
+            repo.remember(f, action = "run", result = "SUCCESS", scriptModules = (f.scriptModules + newMods).distinct(),
+                nodes = newNodes(f, before))
             return true
         }
         val stage = fail(r, "sh ${f.name}")
         repo.remember(f, action = "run", result = "FAILED", stage = stage, scriptModules = (f.scriptModules + newMods).distinct())
         return false
+    }
+
+    /**
+     * Jalur /dev atau /proc yang muncul sesudah [f] dimulai (dibanding [before]). Jalur lama yang sudah tercatat
+     * dan masih ada tetap dipakai (Mulai ulang tidak membuat jalur baru). Output: daftar jalur, dicatat di log.
+     */
+    private suspend fun newNodes(f: DriverFile, before: Set<String>): List<String> {
+        val now = repo.nodes()
+        val fresh = (now - before).sorted()
+        val kept = state.files[f.name]?.nodes.orEmpty().filter { it in now }
+        fresh.forEach { log.info(t("jalur baru dari ${f.name}: $it", "new interface from ${f.name}: $it")) }
+        return (kept + fresh).distinct()
     }
 
     /** Hentikan. Output: tawaran "Berhenti Berurutan" bila modul masih dipakai modul lain. */

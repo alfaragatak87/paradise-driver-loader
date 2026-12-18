@@ -35,6 +35,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.alfa.paradise.driver.ZipChoice
+import id.alfa.paradise.driver.VermagicMatch
 import id.alfa.paradise.driver.ZipItem
 import id.alfa.paradise.ui.t
 import id.alfa.paradise.ui.theme.Muted
@@ -96,7 +97,13 @@ fun ZipDialog(c: ZipChoice, onInstall: (List<ZipItem>, String?) -> Unit, onModul
 @Composable
 private fun ItemRow(item: ZipItem, on: Boolean, onChange: (Boolean) -> Unit) {
     val size = if (item.size < 1024) "${item.size} B" else "${item.size / 1024} KB"
-    val info = listOfNotNull(size, item.kernelVer?.let { "kernel $it" }, if (item.exists) t("akan ditimpa", "will replace") else null)
+    val kernel = when (item.vmatch) {
+        VermagicMatch.EXACT -> t("kernel cocok", "kernel match")
+        VermagicMatch.COMPATIBLE -> t("kernel mirip (versi beda)", "similar kernel (other version)")
+        VermagicMatch.MISMATCH -> t("kernel tidak cocok: ${item.vermagic?.substringBefore(' ')}", "kernel mismatch: ${item.vermagic?.substringBefore(' ')}")
+        else -> item.kernelVer?.let { t("kernel $it (dari nama)", "kernel $it (from name)") }
+    }
+    val info = listOfNotNull(size, kernel, if (item.exists) t("akan ditimpa", "will replace") else null)
     Row(
         Modifier.fillMaxWidth().clickable { onChange(!on) }.padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
