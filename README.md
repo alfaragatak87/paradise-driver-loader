@@ -63,7 +63,7 @@ menjelaskan apa yang bisa dilakukan sebuah driver, dan memberi tahu di tahap man
 **Syarat:** Android 12+ dan HP sudah di-root (KernelSU / KernelSU Next / Magisk / APatch).
 
 ### Opsi A — APK
-1. Unduh **`paradise-driver-loader-debug.apk`** dari [Releases](https://github.com/alfaragatak87/paradise-driver-loader/releases/latest) lalu pasang.
+1. Unduh **`paradise-driver-loader.apk`** dari [Releases](https://github.com/alfaragatak87/paradise-driver-loader/releases/latest) lalu pasang.
 2. Izinkan root: **KernelSU** → tab *Superuser* → aktifkan *Paradise Driver Loader*; **Magisk/APatch** → tekan *Izinkan* saat diminta.
 3. Buka app. Saat kartu status hijau **Siap dipakai**, app siap. Di Beranda akan muncul saran **Pasang modul root** — satu ketukan untuk memasangnya.
 
@@ -72,7 +72,7 @@ menjelaskan apa yang bisa dilakukan sebuah driver, dan memberi tahu di tahap man
 2. Manager root → tab **Modul** → *Install from storage* → pilih zip. APK ikut terpasang dan langsung diberi izin root.
 3. Restart HP.
 
-> Lewat komputer: `adb install -r paradise-driver-loader-debug.apk`
+> Lewat komputer: `adb install -r paradise-driver-loader.apk`
 
 ## 🕹️ Cara pakai
 

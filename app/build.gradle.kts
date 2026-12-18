@@ -1,4 +1,6 @@
 // Modul aplikasi Android: Paradise Driver Loader (Kotlin + Jetpack Compose).
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -13,13 +15,25 @@ android {
         applicationId = "id.alfa.paradise"
         minSdk = 31
         targetSdk = 36
-        versionCode = 9
-        versionName = "1.8"
+        versionCode = 10
+        versionName = "1.9"
     }
 
+    // Kunci rilis dibaca dari keystore.properties (tidak di-commit). Tanpa berkas itu, rilis tidak ditandatangani.
+    val keyProps = rootProject.file("keystore.properties").takeIf { it.exists() }
+        ?.let { f -> Properties().apply { f.inputStream().use { load(it) } } }
+    signingConfigs {
+        if (keyProps != null) create("release") {
+            storeFile = file(keyProps.getProperty("storeFile"))
+            storePassword = keyProps.getProperty("storePassword")
+            keyAlias = keyProps.getProperty("keyAlias")
+            keyPassword = keyProps.getProperty("keyPassword")
+        }
+    }
     buildTypes {
         release {
             isMinifyEnabled = false
+            if (keyProps != null) signingConfig = signingConfigs.getByName("release")
         }
     }
     compileOptions {

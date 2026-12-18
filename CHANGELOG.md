@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.9
+- **APK rilis bertanda tangan tetap.** Sebelumnya APK ditandatangani kunci debug. Mulai v1.9 memakai kunci rilis, jadi pembaruan berikutnya aman walau dibangun di komputer lain.
+- **Pindah dari v1.8 ke bawah:** Android menolak memperbarui karena tanda tangannya beda. Cara termudah: perbarui **modul Paradise Driver Root** ke v1.9 (KernelSU/Magisk → Modul → Perbarui, atau pasang zip-nya). Modul otomatis memasang ulang app, mengembalikan daftar driver (state.json), dan memberi izin root lagi. Cara manual: uninstall app lama lalu pasang APK v1.9. Berkas driver di `/data/local/tmp` tidak terhapus.
+- Kartu driver lebih rapi: nama + label **⚠ RISIKO**, baris status (BERJALAN/DIJALANKAN + jam), dan baris kegunaan.
+
 ## v1.8
 - Dialog zip lebih rapi: driver yang cocok di urutan teratas dengan badge **DISARANKAN**, keterangan satu baris (ukuran · kernel · akan ditimpa), garis pemisah antar item.
 

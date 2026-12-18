@@ -11,3 +11,7 @@ releases/android/*.apk
 AGENTS.md
 CLAUDE.md
 releases/ksu/*.zip
+
+# Kunci rilis
+keystore.properties
+*.jks

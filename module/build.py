@@ -12,7 +12,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 MOD = ROOT / "module"
-APK = ROOT / "app/build/outputs/apk/debug/app-debug.apk"
+APK = ROOT / "app/build/outputs/apk/release/app-release.apk"
 PDR = ROOT / "app/src/main/assets/pdr.sh"
 REPO = "alfaragatak87/paradise-driver-loader"
 FILES = ["customize.sh", "service.sh", "action.sh", "common.sh", "skip_mount", "banner.webp", "webroot/index.html", "webroot/style.css", "webroot/core.js", "webroot/app.js", "webroot/icon.webp",

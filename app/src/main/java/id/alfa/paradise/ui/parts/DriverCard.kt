@@ -90,21 +90,30 @@ fun DriverCard(f: DriverFile, work: Work, onOpen: () -> Unit, onToggle: () -> Un
         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
             TypeBadge(typeIcon(f.type), typeTint(f))
             Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                Text(f.name, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 3.dp)) {
+                // Baris 1: nama + label risiko tinggi.
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(f.name, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                    if (f.info.caps.maxRisk() == Risk.HIGH) {
+                        Spacer(Modifier.width(6.dp))
+                        SmallBadge(t("⚠ RISIKO", "⚠ RISK"), Bad)
+                    }
+                }
+                // Baris 2: status + keadaan (jalan jam berapa / siap dimulai / tersembunyi).
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
                     val (badge, color) = when {
-                        f.active -> t("BERJALAN", "RUNNING") to Ok
-                        f.hidden -> t("BERJALAN", "RUNNING") to Ok
+                        f.active || f.hidden -> t("BERJALAN", "RUNNING") to Ok
                         f.lastRun != 0L -> t("DIJALANKAN", "RAN") to Ok
                         else -> f.status.label to statusColor(f.status)
                     }
                     SmallBadge(badge, color)
                     Spacer(Modifier.width(6.dp))
-                    Text(
-                        summaryLine(f), style = MaterialTheme.typography.bodySmall, color = Muted,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    )
+                    Text(stateLine(f), style = MaterialTheme.typography.bodySmall, color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
+                // Baris 3: kegunaan · deskripsi.
+                Text(
+                    detailLine(f), style = MaterialTheme.typography.bodySmall, color = Muted.copy(alpha = 0.8f),
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 1.dp),
+                )
             }
             Spacer(Modifier.width(8.dp))
             // Tombol berganti (Mulai → Proses… → Berhenti) dengan transisi halus.
@@ -120,17 +129,21 @@ fun DriverCard(f: DriverFile, work: Work, onOpen: () -> Unit, onToggle: () -> Un
     }
 }
 
-private fun summaryLine(f: DriverFile): String {
+/** Keadaan singkat untuk baris kedua kartu. */
+private fun stateLine(f: DriverFile): String = when {
+    f.hidden -> t("tersembunyi · berhenti = restart HP", "hidden · stop = restart phone")
+    f.active -> t("aktif di kernel", "loaded in kernel")
+    f.status == FileStatus.DELETED -> t("berkas sudah dihapus", "file was deleted")
+    f.lastRun > 0 -> t("jalan ${HOUR.format(java.util.Date(f.lastRun * 1000))}", "ran ${HOUR.format(java.util.Date(f.lastRun * 1000))}")
+    f.lastRun == -1L -> t("sudah dijalankan", "already run")
+    f.type == FileType.OTHER -> t("bukan driver", "not a driver")
+    else -> t("siap dimulai", "ready to run")
+}
+
+/** Kegunaan + deskripsi (+ peringatan kernel beda) untuk baris ketiga kartu. */
+private fun detailLine(f: DriverFile): String {
     val warn = if (f.info.vermagicMatch == VermagicMatch.MISMATCH) t("⚠ kernel beda · ", "⚠ different kernel · ") else ""
-    val risk = if (f.info.caps.maxRisk() == Risk.HIGH) t("⚠ risiko tinggi · ", "⚠ high risk · ") else ""
-    val ready = when {
-        f.hidden -> t("tersembunyi · berhenti = restart HP · ", "hidden · stop = restart phone · ")
-        f.active || f.status == FileStatus.DELETED || f.type == FileType.OTHER -> ""
-        f.lastRun > 0 -> t("jalan ${HOUR.format(java.util.Date(f.lastRun * 1000))} · ", "ran ${HOUR.format(java.util.Date(f.lastRun * 1000))} · ")
-        f.lastRun == -1L -> t("sudah dijalankan · ", "already run · ")
-        else -> t("siap dimulai · ", "ready to run · ")
-    }
-    return risk + warn + ready + f.summary
+    return warn + listOf(f.info.purpose, f.info.description).filter { it.isNotBlank() }.joinToString(" · ")
 }
 
 private val HOUR = java.text.SimpleDateFormat("HH:mm", java.util.Locale.US)
