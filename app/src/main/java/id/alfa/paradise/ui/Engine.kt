@@ -23,6 +23,8 @@ import id.alfa.paradise.driver.RootStatus
 import id.alfa.paradise.driver.StateStore
 import id.alfa.paradise.driver.SysInfo
 import id.alfa.paradise.driver.Uploader
+import id.alfa.paradise.driver.ZipItem
+import id.alfa.paradise.driver.ZipPicker
 import id.alfa.paradise.log.LogBus
 import id.alfa.paradise.root.Backend
 import id.alfa.paradise.root.RootDetector
@@ -214,6 +216,65 @@ class Engine(private val app: Application) {
     /** Restart HP setelah pasang modul (tanpa dialog driver tersembunyi). */
     fun rebootForModule() = rebootPhone()
 
+    /** Zip diunggah: tampilkan isinya (.ko/.sh) untuk dipilih, atau tolak bila tidak ada yang bisa dipasang. */
+    private suspend fun openZip(zip: File) {
+        val existing = _ui.value.files.filter { it.status != FileStatus.DELETED }.map { it.name }.toSet()
+        val c = runCatching { ZipPicker.read(zip, existing) }.getOrElse {
+            val locked = it.message.orEmpty().contains("encrypt", ignoreCase = true)
+            log.failed(
+                ErrStage.FILE_IO,
+                if (locked) t("${zip.name} terkunci password, ekstrak dulu dengan app arsip lalu upload isinya", "${zip.name} is password-protected; extract it with an archive app first, then upload its files")
+                else t("zip tidak bisa dibaca: ${it.message}", "cannot read zip: ${it.message}"),
+            )
+            zip.delete(); return
+        }
+        if (c.items.isEmpty() && !c.isModule) {
+            log.failed(ErrStage.FILE_IO, t("${zip.name} tidak berisi .ko / .sh", "${zip.name} contains no .ko / .sh")); zip.delete(); return
+        }
+        log.info(t("zip ${zip.name}: ${c.items.size} driver/skrip", "zip ${zip.name}: ${c.items.size} drivers/scripts") + if (c.isModule) t(" · modul root", " · root module") else "")
+        _ui.update { it.copy(zipChoice = c) }
+    }
+
+    /** Pasang (simpan) .ko/.sh terpilih dari zip ke /data/local/tmp; berkas yang sudah ada ditimpa. Belum dijalankan. */
+    fun installFromZip(items: List<ZipItem>) = task {
+        val c = _ui.value.zipChoice ?: return@task
+        _ui.update { it.copy(zipChoice = null) }
+        val zip = File(c.zipPath)
+        val files = ZipPicker.extract(zip, items, File(app.cacheDir, "upload"))
+        zip.delete()
+        val ok = files.count { uploader.put(it) }
+        refresh()
+        log.info(t("$ok dari ${items.size} berkas terpasang dari ${c.zipName}. Tekan Mulai di kartunya.", "$ok of ${items.size} files installed from ${c.zipName}. Tap Run on their cards."))
+    }
+
+    /** Pasang zip sebagai modul root (KernelSU/Magisk/APatch). */
+    fun installZipAsModule() = task {
+        val c = _ui.value.zipChoice ?: return@task
+        _ui.update { it.copy(zipChoice = null) }
+        log.cmd(t("pasang modul ", "install module ") + c.zipName)
+        val r = backend.call("modinstall", c.zipPath, timeoutMs = FETCH_MS)
+        r.all("OUT").forEach { log.info("│ ${it.col(0)}") }
+        if (r.ok) log.success(t("Modul ${c.zipName} terpasang. Restart HP untuk mengaktifkan.", "Module ${c.zipName} installed. Restart the phone to activate it."))
+        else log.failed(ErrStage.FILE_IO, r.error?.col(1) ?: t("pasang modul gagal", "module install failed"))
+        refresh()
+    }
+
+    fun cancelZip() {
+        _ui.value.zipChoice?.let { File(it.zipPath).delete() }
+        _ui.update { it.copy(zipChoice = null) }
+    }
+
+    /** Jalankan ulang driver yang masih berjalan tersembunyi (setelah konfirmasi; bisa memuat salinan kedua). */
+    fun askRerun(name: String) = _ui.update { it.copy(confirmRerun = name) }
+
+    fun rerunConfirmed() {
+        val name = _ui.value.confirmRerun ?: return
+        _ui.update { it.copy(confirmRerun = null) }
+        toggleTask(name)
+    }
+
+    fun dismissRerun() = _ui.update { it.copy(confirmRerun = null) }
+
     fun dismissReboot() = _ui.update { it.copy(confirmReboot = false) }
 
     /** Restart HP lewat su: satu-satunya cara menghentikan driver yang tersembunyi dari /proc/modules. */
@@ -335,6 +396,11 @@ class Engine(private val app: Application) {
     fun upload(uri: Uri) = task {
         if (_ui.value.root != RootStatus.GRANTED) { log.failed(ErrStage.ROOT_SU, t("upload butuh izin root", "upload needs root permission")); return@task }
         val cache = uploader.copyToCache(uri) ?: return@task
+        if (cache.name.endsWith(".zip", ignoreCase = true)) { openZip(cache); return@task }
+        if (!cache.name.endsWith(".ko") && !cache.name.endsWith(".sh")) {
+            log.failed(ErrStage.FILE_IO, t("${cache.name} bukan driver: pilih berkas .ko, .sh, atau .zip", "${cache.name} is not a driver: choose a .ko, .sh or .zip file"))
+            cache.delete(); return@task
+        }
         log.info("upload: ${cache.name} (${cache.length()} byte)")
         refresh()
         val conflict = uploader.detect(cache, _ui.value.files, _ui.value.modules)

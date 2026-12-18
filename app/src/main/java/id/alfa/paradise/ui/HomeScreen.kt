@@ -47,6 +47,7 @@ import id.alfa.paradise.ui.parts.FilterRow
 import id.alfa.paradise.ui.parts.GuideCard
 import id.alfa.paradise.ui.parts.Header
 import id.alfa.paradise.ui.parts.LogActions
+import id.alfa.paradise.ui.parts.ZipDialog
 import id.alfa.paradise.ui.parts.RootHelpCard
 import id.alfa.paradise.ui.parts.ModuleCard
 import id.alfa.paradise.ui.parts.UpdateCard
@@ -119,7 +120,7 @@ fun HomeScreen(vm: Engine, contentPadding: PaddingValues) {
             item { EmptyHint(filter) }
         }
         items(shown, key = { it.name + it.status }) { f ->
-            Box(Modifier.animateItem()) { DriverCard(f, workOf(ui, f.name), onOpen = { vm.openSheet(f.name) }, onToggle = { vm.toggle(f.name) }, onStop = vm::stopScript) }
+            Box(Modifier.animateItem()) { DriverCard(f, workOf(ui, f.name), onOpen = { vm.openSheet(f.name) }, onToggle = { vm.toggle(f.name) }, onStop = vm::stopScript, onRerun = { vm.askRerun(f.name) }) }
         }
     }
     }
@@ -135,9 +136,32 @@ fun HomeScreen(vm: Engine, contentPadding: PaddingValues) {
     }
     ui.chain?.let { ChainDialog(it, vm::acceptChain, vm::dismissChain) }
     if (ui.confirmReboot) RebootDialog(vm::rebootPhone, vm::dismissReboot)
+    ui.zipChoice?.let { z -> ZipDialog(z, vm::installFromZip, if (z.isModule) ({ vm.installZipAsModule(); Unit }) else null, vm::cancelZip) }
+    ui.confirmRerun?.let { RerunDialog(it, vm::rerunConfirmed, vm::dismissRerun) }
 }
 
 /** Konfirmasi restart HP untuk menghentikan driver yang tersembunyi dari /proc/modules. */
+/** Konfirmasi menjalankan ulang driver yang masih berjalan tersembunyi. */
+@Composable
+private fun RerunDialog(name: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(t("Jalankan ulang $name?", "Run $name again?")) },
+        text = {
+            Text(
+                t(
+                    "Driver ini masih berjalan (tersembunyi). Menjalankan ulang akan memuat salinan baru di atasnya, jadi bisa termuat dobel. " +
+                        "Untuk mulai bersih, restart HP dulu lalu tekan Mulai.",
+                    "This driver is still running (hidden). Running it again loads a new copy on top, so it may be loaded twice. " +
+                        "For a clean start, restart the phone first and then tap Run.",
+                ),
+            )
+        },
+        confirmButton = { TextButton(onClick = onConfirm) { Text(t("Jalankan ulang", "Run again")) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(t("Batal", "Cancel")) } },
+    )
+}
+
 @Composable
 private fun RebootDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(

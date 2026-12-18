@@ -5,6 +5,7 @@ import id.alfa.paradise.driver.ChainOffer
 import id.alfa.paradise.driver.Conflict
 import id.alfa.paradise.driver.DriverFile
 import id.alfa.paradise.driver.KMod
+import id.alfa.paradise.driver.ZipChoice
 import id.alfa.paradise.driver.RootStatus
 import id.alfa.paradise.driver.SysInfo
 import id.alfa.paradise.driver.runningLabel
@@ -49,6 +50,10 @@ data class UiState(
     val moduleHintHidden: Boolean = false,
     /** Nama manager root yang terpasang (dideteksi tanpa su), mis. "KernelSU Next"; null = tidak ditemukan. */
     val rootManager: String? = null,
+    /** Isi zip yang sedang ditanyakan ke pengguna (dialog pilih .ko/.sh). */
+    val zipChoice: ZipChoice? = null,
+    /** Nama berkas tersembunyi yang menunggu konfirmasi "jalankan ulang". */
+    val confirmRerun: String? = null,
 ) {
     val activeDrivers: Int get() = files.count { it.running }
 

@@ -18,7 +18,9 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
@@ -78,7 +80,7 @@ fun typeTint(f: DriverFile): Color = when {
 }
 
 @Composable
-fun DriverCard(f: DriverFile, work: Work, onOpen: () -> Unit, onToggle: () -> Unit, onStop: () -> Unit) {
+fun DriverCard(f: DriverFile, work: Work, onOpen: () -> Unit, onToggle: () -> Unit, onStop: () -> Unit, onRerun: () -> Unit = {}) {
     val border = if (f.running) BorderStroke(1.dp, Ok.copy(alpha = 0.6f)) else null
     Card(
         Modifier.fillMaxWidth().animateContentSize().clickable(onClick = onOpen),
@@ -106,6 +108,13 @@ fun DriverCard(f: DriverFile, work: Work, onOpen: () -> Unit, onToggle: () -> Un
             }
             Spacer(Modifier.width(8.dp))
             // Tombol berganti (Mulai → Proses… → Berhenti) dengan transisi halus.
+            // Driver tersembunyi: tombol jalankan ulang kecil (hijau) di samping Restart.
+            if (f.hidden && work == Work.IDLE) {
+                FilledIconButton(onClick = onRerun, colors = IconButtonDefaults.filledIconButtonColors(containerColor = RunGreen, contentColor = Color.Black)) {
+                    Icon(Icons.Filled.PlayArrow, contentDescription = t("Jalankan ulang", "Run again"))
+                }
+                Spacer(Modifier.width(6.dp))
+            }
             AnimatedContent(Triple(f.active, f.hidden, work), label = "action") { ActionButton(f, work, onToggle, onStop) }
         }
     }

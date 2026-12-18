@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.5
+- **Upload .zip**: app membaca isi zip lalu menampilkan daftar `.ko` / `.sh` untuk dicentang (yang sudah ada diberi tanda "akan ditimpa"). Zip yang berisi `module.prop` bisa langsung **dipasang sebagai modul root**. Zip berpassword ditolak dengan pesan jelas.
+- **Jalankan ulang** driver yang masih berjalan tersembunyi: tombol ▶ hijau di samping **Restart**, dengan peringatan bisa termuat dobel.
+- Upload selain `.ko` / `.sh` / `.zip` ditolak (mencegah salah pilih berkas).
+
 ## v1.4
 - **Kegunaan driver**: analisis isi `.ko` / `.sh` (simbol & perintah) → daftar "Yang bisa dilakukan" + tingkat risiko di detail driver; label "⚠ risiko tinggi" di kartu.
 - **Driver berjalan** umum (bukan khusus satu modul): semua driver aktif, termasuk yang tersembunyi.
