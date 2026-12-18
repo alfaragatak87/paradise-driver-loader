@@ -1,5 +1,8 @@
 # Changelog
 
+## v1.8
+- Dialog zip lebih rapi: driver yang cocok di urutan teratas dengan badge **DISARANKAN**, keterangan satu baris (ukuran · kernel · akan ditimpa), garis pemisah antar item.
+
 ## v1.7
 - **Rekomendasi driver cocok**: di dialog zip, berkas yang versinya sama dengan kernel HP (mis. `5.15.ko.sh` di kernel 5.15) ditandai **✓ Disarankan / Recommended** dan otomatis dicentang; versi lain diberi keterangan "kernel lain".
 
