@@ -231,8 +231,11 @@ class Engine(private val app: Application) {
         if (c.items.isEmpty() && !c.isModule) {
             log.failed(ErrStage.FILE_IO, t("${zip.name} tidak berisi .ko / .sh", "${zip.name} contains no .ko / .sh")); zip.delete(); return
         }
+        val rc = ZipPicker.recommend(c, _ui.value.sys.kernel)
+        val best = rc.items.filter { it.match == true }.joinToString { it.name }
         log.info(t("zip ${zip.name}: ${c.items.size} driver/skrip", "zip ${zip.name}: ${c.items.size} drivers/scripts") + if (c.isModule) t(" · modul root", " · root module") else "")
-        _ui.update { it.copy(zipChoice = c) }
+        if (best.isNotEmpty()) log.info(t("Disarankan untuk kernel ini: $best", "Recommended for this kernel: $best"))
+        _ui.update { it.copy(zipChoice = rc) }
     }
 
     /** Pasang (simpan) .ko/.sh terpilih dari zip ke /data/local/tmp; berkas yang sudah ada ditimpa. Belum dijalankan. */

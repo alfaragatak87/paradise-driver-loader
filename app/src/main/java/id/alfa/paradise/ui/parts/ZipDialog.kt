@@ -31,6 +31,7 @@ import id.alfa.paradise.driver.ZipChoice
 import id.alfa.paradise.driver.ZipItem
 import id.alfa.paradise.ui.t
 import id.alfa.paradise.ui.theme.Muted
+import id.alfa.paradise.ui.theme.Ok
 import id.alfa.paradise.ui.theme.Warn
 
 /**
@@ -38,7 +39,9 @@ import id.alfa.paradise.ui.theme.Warn
  */
 @Composable
 fun ZipDialog(c: ZipChoice, onInstall: (List<ZipItem>, String?) -> Unit, onModule: (() -> Unit)?, onCancel: () -> Unit) {
-    val picked = remember(c) { mutableStateListOf<String>().apply { addAll(c.items.map { it.name }) } }
+    // Bila ada yang cocok dengan kernel, hanya itu yang dicentang otomatis.
+    val initial = c.items.filter { it.match == true }.ifEmpty { c.items }
+    val picked = remember(c) { mutableStateListOf<String>().apply { addAll(initial.map { it.name }) } }
     var password by remember(c) { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onCancel,
@@ -59,6 +62,13 @@ fun ZipDialog(c: ZipChoice, onInstall: (List<ZipItem>, String?) -> Unit, onModul
                         Checkbox(checked = on, onCheckedChange = { if (it) picked.add(item.name) else picked.remove(item.name) })
                         Column(Modifier.weight(1f)) {
                             Text(item.name, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            when (item.match) {
+                                true -> Text(t("✓ Disarankan untuk kernel ${item.kernelVer} HP ini", "✓ Recommended for this phone's kernel ${item.kernelVer}"),
+                                    style = MaterialTheme.typography.bodySmall, color = Ok)
+                                false -> Text(t("Untuk kernel ${item.kernelVer} (kernel lain)", "For kernel ${item.kernelVer} (another kernel)"),
+                                    style = MaterialTheme.typography.bodySmall, color = Muted)
+                                null -> Unit
+                            }
                             Text(
                                 (if (item.size < 1024) "${item.size} B" else "${item.size / 1024} KB") + if (item.exists) t(" · sudah ada, akan ditimpa", " · exists, will be replaced") else "",
                                 style = MaterialTheme.typography.bodySmall, color = if (item.exists) Warn else Muted,

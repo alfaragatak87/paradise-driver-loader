@@ -1,5 +1,8 @@
 # Changelog
 
+## v1.7
+- **Rekomendasi driver cocok**: di dialog zip, berkas yang versinya sama dengan kernel HP (mis. `5.15.ko.sh` di kernel 5.15) ditandai **✓ Disarankan / Recommended** dan otomatis dicentang; versi lain diberi keterangan "kernel lain".
+
 ## v1.6
 - **Zip berpassword**: zip terkunci (ZipCrypto, mis. dari WinRAR/7-Zip/ZArchiver) kini bisa dibuka. Isinya tetap ditampilkan, isi password, lalu Pasang. Password salah ditolak (cek CRC) dan dialog tetap terbuka untuk mencoba lagi. Enkripsi AES belum didukung.
 
