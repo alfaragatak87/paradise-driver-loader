@@ -1,5 +1,8 @@
 # Changelog
 
+## v1.6
+- **Zip berpassword**: zip terkunci (ZipCrypto, mis. dari WinRAR/7-Zip/ZArchiver) kini bisa dibuka. Isinya tetap ditampilkan, isi password, lalu Pasang. Password salah ditolak (cek CRC) dan dialog tetap terbuka untuk mencoba lagi. Enkripsi AES belum didukung.
+
 ## v1.5
 - **Upload .zip**: app membaca isi zip lalu menampilkan daftar `.ko` / `.sh` untuk dicentang (yang sudah ada diberi tanda "akan ditimpa"). Zip yang berisi `module.prop` bisa langsung **dipasang sebagai modul root**. Zip berpassword ditolak dengan pesan jelas.
 - **Jalankan ulang** driver yang masih berjalan tersembunyi: tombol ▶ hijau di samping **Restart**, dengan peringatan bisa termuat dobel.

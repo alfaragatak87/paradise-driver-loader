@@ -236,11 +236,15 @@ class Engine(private val app: Application) {
     }
 
     /** Pasang (simpan) .ko/.sh terpilih dari zip ke /data/local/tmp; berkas yang sudah ada ditimpa. Belum dijalankan. */
-    fun installFromZip(items: List<ZipItem>) = task {
+    fun installFromZip(items: List<ZipItem>, password: String? = null) = task {
         val c = _ui.value.zipChoice ?: return@task
-        _ui.update { it.copy(zipChoice = null) }
         val zip = File(c.zipPath)
-        val files = ZipPicker.extract(zip, items, File(app.cacheDir, "upload"))
+        val files = runCatching { ZipPicker.extract(zip, items, File(app.cacheDir, "upload"), password) }.getOrElse {
+            // Password salah: dialog tetap terbuka supaya bisa dicoba lagi.
+            log.failed(ErrStage.FILE_IO, t("${c.zipName}: ", "${c.zipName}: ") + (it.message ?: "gagal ekstrak"))
+            return@task
+        }
+        _ui.update { it.copy(zipChoice = null) }
         zip.delete()
         val ok = files.count { uploader.put(it) }
         refresh()

@@ -50,7 +50,7 @@ menjelaskan apa yang bisa dilakukan sebuah driver, dan memberi tahu di tahap man
 | ✅ **Hasil jujur** | `[SUCCESS]` hanya muncul bila driver terlihat di `/proc/modules` atau skrip selesai dengan exit 0. Gagal? `[FAILED]` + lokasi error (`KERNEL_COMPAT`, `SCRIPT_EXEC`, …). |
 | 🔍 **Tahu kegunaan driver** | Membaca isi `.ko` / `.sh` (simbol & perintah) lalu menjelaskan **apa yang bisa dilakukan** — mis. *akses memori aplikasi lain, menyadap fungsi kernel, mengatur GPU* — lengkap dengan tingkat **risiko**. |
 | 🧠 **Driver berjalan** | Menampilkan semua driver yang aktif, termasuk yang **tersembunyi** dari `/proc/modules` (dengan tombol *Restart* untuk menghentikannya). |
-| 📦 **Upload .zip** | Pilih zip → centang `.ko` / `.sh` yang mau dipasang. Zip modul root bisa langsung dipasang sebagai modul. |
+| 📦 **Upload .zip** | Pilih zip → centang `.ko` / `.sh` yang mau dipasang. Zip modul root bisa langsung dipasang sebagai modul. Zip **berpassword** (ZipCrypto) didukung. |
 | 💬 **Terminal interaktif** | Output skrip tampil langsung; jawab pertanyaan `y/n` atau ketik teks dari kotak log. |
 | 🔔 **Pembaruan otomatis** | Cek rilis terbaru di GitHub → **Unduh & Pasang** langsung dari app (lewat root, app terbuka lagi sendiri). |
 | 🧩 **Modul root** | Modul KernelSU/Magisk/APatch *Paradise Driver Root*: banner, **WebUI** (tampilan sama dengan app), tombol **Aksi**, `updateJson`. Bisa **dipasang otomatis dari app**. |

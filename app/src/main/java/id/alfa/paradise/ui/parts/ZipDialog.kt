@@ -15,7 +15,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,8 +37,9 @@ import id.alfa.paradise.ui.theme.Warn
  * Input: isi zip; aksi pasang item terpilih, pasang sebagai modul root (null bila bukan modul), dan batal.
  */
 @Composable
-fun ZipDialog(c: ZipChoice, onInstall: (List<ZipItem>) -> Unit, onModule: (() -> Unit)?, onCancel: () -> Unit) {
+fun ZipDialog(c: ZipChoice, onInstall: (List<ZipItem>, String?) -> Unit, onModule: (() -> Unit)?, onCancel: () -> Unit) {
     val picked = remember(c) { mutableStateListOf<String>().apply { addAll(c.items.map { it.name }) } }
+    var password by remember(c) { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onCancel,
         title = { Text(c.zipName, maxLines = 1, overflow = TextOverflow.Ellipsis) },
@@ -60,6 +66,16 @@ fun ZipDialog(c: ZipChoice, onInstall: (List<ZipItem>) -> Unit, onModule: (() ->
                         }
                     }
                 }
+                if (c.encrypted) {
+                    OutlinedTextField(
+                        value = password, onValueChange = { password = it }, singleLine = true,
+                        label = { Text(t("Password zip", "Zip password")) },
+                        visualTransformation = PasswordVisualTransformation(),
+                        modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+                    )
+                    Text(t("Zip ini terkunci password. Isi password lalu tekan Pasang.", "This zip is password-protected. Enter the password and tap Install."),
+                        style = MaterialTheme.typography.bodySmall, color = Muted)
+                }
                 if (onModule != null) {
                     Text(
                         t("Zip ini juga modul root (berisi module.prop).", "This zip is also a root module (contains module.prop)."),
@@ -70,7 +86,7 @@ fun ZipDialog(c: ZipChoice, onInstall: (List<ZipItem>) -> Unit, onModule: (() ->
             }
         },
         confirmButton = {
-            TextButton(onClick = { onInstall(c.items.filter { it.name in picked }) }, enabled = picked.isNotEmpty()) {
+            TextButton(onClick = { onInstall(c.items.filter { it.name in picked }, password.takeIf { c.encrypted }) }, enabled = picked.isNotEmpty() && (!c.encrypted || password.isNotEmpty())) {
                 Text(t("Pasang (${picked.size})", "Install (${picked.size})"))
             }
         },
